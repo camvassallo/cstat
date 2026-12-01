@@ -30,7 +30,8 @@
 //!
 //! The spread and moneyline thresholds were fitted walk-forward against
 //! historical lines, 2016-2026 (`training/experiments/experiment_pick_strategy.py`,
-//! #447); the total keeps its price check until its projection's low bias is
+//! #447), and the November-December moneyline handicap was checked against the
+//! same seasons after it was chosen (#515); the total keeps its price check until its projection's low bias is
 //! fixed at the source.
 
 use crate::projection::win_prob_at_sigma;
@@ -168,17 +169,21 @@ pub const MONEYLINE_MIN_EDGE: f64 = 0.02;
 /// Extra moneyline edge needed in November and December, on top of
 /// [`MONEYLINE_MIN_EDGE`]: the moneyline twin of [`SPREAD_EARLY_HANDICAP`].
 ///
-/// **A stopgap, not a fit**, in the same spirit as the first +999 cap on
-/// [`LONGEST_MONEYLINE`]. Early in the season the model leg is compressed
-/// toward zero (`projection::PRESEASON_SLOPE`), which pulls every win
-/// probability toward 50% and makes long prices look underpriced: on
-/// 2026-11-24 the served probabilities sat 6.4 points from the de-vigged market
-/// on average, and the moneyline picks went 69-90 (-21.9u) over the week
-/// before. An edge smaller than the squeeze alone produces is not a read on the
-/// game, so 0.04 on top of the base makes 0.06 in all. Re-fit by
-/// `training/experiments/experiment_pick_strategy.py` (#447) once
-/// `experiment_model_leg_stretch.py` (#515) has decided the model leg; if that
-/// calibration ships, this should shrink or go.
+/// Chosen by judgment after the
+/// first weeks of 2026-27 (the moneyline picks went 69-90, -21.9u, over the
+/// week to 2026-11-24), then **checked on the nine seasons it was not chosen
+/// on**: over 2018-2026, graded on the held-out projections, November and
+/// December moneylines lost 187.3u on 6,988 bets (47.0%) at the base edge and
+/// broke even, +10.0u on 4,141 bets, at 0.06; January on is untouched
+/// (`training/experiments/experiment_model_leg_stretch_ats.py`, #515).
+///
+/// What it corrects is early-season win probabilities that are not good enough
+/// to bet small edges with, not a compressed model leg that deserves more
+/// weight, which was the first guess: #515 found the served blend already
+/// leans on the model leg too much where the two legs disagree, and the one
+/// recalibration that beat it on margin error bet no better, so it was not
+/// shipped. Re-fit the size with `experiment_pick_strategy.py` (#447) if the
+/// blend changes.
 ///
 /// Applies only from [`MONEYLINE_EARLY_HANDICAP_FROM`]: see there.
 pub const MONEYLINE_EARLY_HANDICAP: f64 = 0.04;
@@ -192,7 +197,8 @@ pub const MONEYLINE_EARLY_HANDICAP: f64 = 0.04;
 /// is built not to do (`pregame_projections`). Nights before this date keep the
 /// rule that was live when they were picked. `backtest-picks` inherits the
 /// same date, so it cannot score the handicap on past seasons; evaluate it with
-/// `experiment_pick_strategy.py`, which applies its own rules.
+/// `experiment_pick_strategy.py` or `experiment_model_leg_stretch_ats.py`,
+/// which apply their own rules.
 pub const MONEYLINE_EARLY_HANDICAP_FROM: NaiveDate = match NaiveDate::from_ymd_opt(2026, 11, 25) {
     Some(d) => d,
     None => panic!("MONEYLINE_EARLY_HANDICAP_FROM is not a valid date"),
