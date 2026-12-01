@@ -4525,12 +4525,15 @@ pub async fn get_coach_leaderboard(
             WHERE csc.coach_id = cr.coach_id
         ) st ON TRUE
         LEFT JOIN LATERAL (
-            SELECT cs.team_id, cs.season AS team_season,
+            SELECT t.id AS team_id, cs.season AS team_season,
                    COALESCE(t.short_name, t.name) AS team_name,
                    t.conference
             FROM coach_seasons cs
-            LEFT JOIN teams t ON t.id = cs.team_id
-            WHERE cs.coach_id = c.id AND cs.team_id IS NOT NULL
+            -- Resolve the team through (team_natstat_id, season), not `cs.team_id`:
+            -- the coach ingest writes a season it has no team rows for yet with
+            -- `team_id` NULL, and nothing back-fills it until the next run.
+            JOIN teams t ON t.natstat_id = cs.team_natstat_id AND t.season = cs.season
+            WHERE cs.coach_id = c.id
             -- Prefer the selected season's team when scoped; else most recent.
             ORDER BY (CASE WHEN $3::int IS NOT NULL AND cs.season = $3 THEN 0 ELSE 1 END),
                      cs.season DESC
@@ -4622,13 +4625,16 @@ pub async fn get_coach_season_leaderboard(
         -- fan a coach out to two leaderboard rows — one with the matched team,
         -- one with an unmatched (NULL) team. Prefer the matched variant.
         LEFT JOIN LATERAL (
-            SELECT cs.team_id, cs.is_new_hc,
+            SELECT t.id AS team_id, cs.is_new_hc,
                    COALESCE(t.short_name, t.name) AS team_name,
                    t.conference
             FROM coach_seasons cs
-            LEFT JOIN teams t ON t.id = cs.team_id
+            -- Resolve the team through (team_natstat_id, season), not `cs.team_id`:
+            -- the coach ingest writes a season it has no team rows for yet with
+            -- `team_id` NULL, and nothing back-fills it until the next run.
+            LEFT JOIN teams t ON t.natstat_id = cs.team_natstat_id AND t.season = cs.season
             WHERE cs.coach_id = csc.coach_id AND cs.season = csc.season
-            ORDER BY (cs.team_id IS NOT NULL) DESC, cs.coachdict_team_name
+            ORDER BY (t.id IS NOT NULL) DESC, cs.coachdict_team_name
             LIMIT 1
         ) tm ON TRUE
         -- That season's AdjO/AdjD via the cross-season natstat key (display-only
@@ -4797,7 +4803,7 @@ pub async fn get_coach_seasons(
         -- resolved — same dedup the old LATERAL did.
         SELECT DISTINCT ON (cs.season)
             cs.season,
-            cs.team_id,
+            t.id AS team_id,
             COALESCE(t.short_name, t.name) AS team_name,
             -- A graded row shows the numbers the grade was computed against, so
             -- actual minus projection reads across it. An ungraded season, which
@@ -4813,10 +4819,14 @@ pub async fn get_coach_seasons(
                 AS adj_defense,
             cs.is_new_hc
         FROM coach_seasons cs
-        LEFT JOIN teams t ON t.id = cs.team_id
+        -- The team through (team_natstat_id, season), not `cs.team_id`: the
+        -- coach ingest writes a season it has no team rows for yet with
+        -- `team_id` NULL, and nothing back-fills it until the next run, so the
+        -- season being played showed no team (#530 fixed the team card).
+        LEFT JOIN teams t ON t.natstat_id = cs.team_natstat_id AND t.season = cs.season
         -- That season's actual AdjEM / AdjO / AdjD (display-only strength
-        -- context); the season-scoped team_id keys straight into the stats.
-        LEFT JOIN team_season_stats ts ON ts.team_id = cs.team_id AND ts.season = cs.season
+        -- context).
+        LEFT JOIN team_season_stats ts ON ts.team_id = t.id AND ts.season = cs.season
         LEFT JOIN coach_season_cae csc
             ON csc.coach_id = cs.coach_id AND csc.season = cs.season
         WHERE cs.coach_id = $1
@@ -4824,9 +4834,9 @@ pub async fn get_coach_seasons(
           -- writes the *upcoming* projection season (max-played + 1, team_id
           -- NULL) so the Future tab can show the incoming HC, but those rows
           -- would render here as a "—" team / "not scored" phantom — exclude
-          -- them until the season is played (then they carry a real team_id).
+          -- them until the season is played (then its teams exist to join).
           AND cs.season <= (SELECT MAX(season) FROM games WHERE season IS NOT NULL)
-        ORDER BY cs.season, (cs.team_id IS NOT NULL) DESC, cs.coachdict_team_name
+        ORDER BY cs.season, (t.id IS NOT NULL) DESC, cs.coachdict_team_name
         "#,
         em = stored_rating("ts", "adj_efficiency_margin"),
         off = stored_rating("ts", "adj_offense"),
