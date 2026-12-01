@@ -31,8 +31,8 @@
 //! The spread and moneyline thresholds were fitted walk-forward against
 //! historical lines, 2016-2026 (`training/experiments/experiment_pick_strategy.py`,
 //! #447), and the November-December moneyline handicap was checked against the
-//! same seasons after it was chosen (#515); the total keeps its price check until its projection's low bias is
-//! fixed at the source.
+//! same seasons after it was chosen (#515); the total keeps its price check
+//! until its projection's low bias is fixed at the source.
 
 use crate::projection::win_prob_at_sigma;
 use chrono::{Datelike, NaiveDate};
@@ -169,12 +169,12 @@ pub const MONEYLINE_MIN_EDGE: f64 = 0.02;
 /// Extra moneyline edge needed in November and December, on top of
 /// [`MONEYLINE_MIN_EDGE`]: the moneyline twin of [`SPREAD_EARLY_HANDICAP`].
 ///
-/// Chosen by judgment after the
-/// first weeks of 2026-27 (the moneyline picks went 69-90, -21.9u, over the
-/// week to 2026-11-24), then **checked on the nine seasons it was not chosen
-/// on**: over 2018-2026, graded on the held-out projections, November and
-/// December moneylines lost 187.3u on 6,988 bets (47.0%) at the base edge and
-/// broke even, +10.0u on 4,141 bets, at 0.06; January on is untouched
+/// Chosen by judgment after the first weeks of 2026-27 (the moneyline picks
+/// went 69-90, -21.9u, over the week to 2026-11-24), then **checked on the nine
+/// seasons it was not chosen on**: over 2018-2026, graded on the held-out
+/// projections, November and December moneylines lost 187.3u on 6,988 bets
+/// (47.0%) at the base edge and broke even, +10.0u on 4,141 bets, at 0.06;
+/// January on is untouched
 /// (`training/experiments/experiment_model_leg_stretch_ats.py`, #515).
 ///
 /// What it corrects is early-season win probabilities that are not good enough
