@@ -389,8 +389,9 @@ describe('recordResult', () => {
 
 describe('searchGuessPool', () => {
   const pool = [
-    player({ player_id: 'a', name: 'Cooper Flagg', team_name: 'Duke' }),
-    player({ player_id: 'b', name: 'Tyrese Proctor', team_name: 'Duke' }),
+    player({ player_id: 'a', name: 'Cooper Flagg', team_name: 'Duke', campom: 8 }),
+    player({ player_id: 'b', name: 'Tyrese Proctor', team_name: 'Duke', campom: 12 }),
+    player({ player_id: 'g', name: 'Walk On', team_name: 'Duke', campom: null }),
     player({ player_id: 'c', name: 'RJ Davis', team_name: 'North Carolina' }),
     player({ player_id: 'd', name: 'Zuby Ejiofor', team_name: "St. John's" }),
     player({ player_id: 'e', name: 'Duke Miles', team_name: 'Vanderbilt' }),
@@ -406,9 +407,10 @@ describe('searchGuessPool', () => {
     expect(ids(searchGuessPool(pool, 'north car'))).toEqual(['c']);
   });
 
-  it('lists name matches ahead of team matches, then alphabetically', () => {
-    // "Duke Miles" matches by name; the two Duke players by team.
-    expect(ids(searchGuessPool(pool, 'duke'))).toEqual(['e', 'a', 'b']);
+  it('lists name matches ahead of team matches, each by CAM', () => {
+    // "Duke Miles" matches by name; the Duke roster by team, highest CAM
+    // first and a player without one last.
+    expect(ids(searchGuessPool(pool, 'duke'))).toEqual(['e', 'b', 'a', 'g']);
   });
 
   it('ignores case, accents and punctuation', () => {

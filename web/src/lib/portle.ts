@@ -445,9 +445,8 @@ function foldSearchText(s: string): string {
 }
 
 /** Search the loaded season pool for the guess box, by player name OR team
- *  name. Player-name matches list first (a word that starts with the term
- *  before one that only contains it), then team matches, each alphabetical
- *  by name — never by a stat, which would hint at the answer. Terms under two
+ *  name. Player-name matches list before team matches, each by CAM, highest
+ *  first (the order the API search used), then name. Terms under two
  *  characters return nothing, as the shared picker does. */
 export function searchGuessPool(
   pool: PlayerRow[],
@@ -460,13 +459,12 @@ export function searchGuessPool(
   for (const p of pool) {
     const name = foldSearchText(p.name);
     const team = p.team_name ? foldSearchText(p.team_name) : '';
-    let rank: number | null = null;
-    if (name.startsWith(q) || name.includes(` ${q}`)) rank = 0;
-    else if (name.includes(q)) rank = 1;
-    else if (team.startsWith(q) || team.includes(` ${q}`)) rank = 2;
-    else if (team.includes(q)) rank = 3;
-    if (rank != null) ranked.push({ p, rank });
+    if (name.includes(q)) ranked.push({ p, rank: 0 });
+    else if (team.includes(q)) ranked.push({ p, rank: 1 });
   }
-  ranked.sort((a, b) => a.rank - b.rank || a.p.name.localeCompare(b.p.name));
+  const cam = (p: PlayerRow) => p.campom ?? -Infinity;
+  ranked.sort(
+    (a, b) => a.rank - b.rank || cam(b.p) - cam(a.p) || a.p.name.localeCompare(b.p.name),
+  );
   return ranked.slice(0, limit).map((r) => r.p);
 }
