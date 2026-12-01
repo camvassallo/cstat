@@ -3763,8 +3763,9 @@ async fn within_deadline<T>(
 
 /// Refresh the season's unplayed games from CBBD (`cstat-ingest
 /// cbbd-schedule`, #521): create the games NatStat has not listed, move or
-/// prune the ones this created, report date disagreements with NatStat, and
-/// remove excluded games, so a NatStat outage does not freeze the schedule.
+/// prune the ones this created, correct NatStat's wrong dates, report other
+/// date disagreements, and remove excluded games, so a NatStat outage does
+/// not freeze the schedule.
 /// Best-effort and never served-critical: a failure is a ledger row, and the
 /// schedule stays as it was. Skipped without `CBBD_API_KEY`.
 pub async fn cbbd_schedule_step(pool: &PgPool, ledger: &RunLedger<'_>) {

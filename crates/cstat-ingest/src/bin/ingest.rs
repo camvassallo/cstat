@@ -585,8 +585,9 @@ enum Commands {
     /// Refresh the season's unplayed games from CollegeBasketballData (#521):
     /// create a scheduled game on no game of ours when nothing of ours may
     /// already be it, move or prune the games this created when CBBD moves or
-    /// drops them, report NatStat games CBBD lists on another date, and remove
-    /// excluded games. Never edits a NatStat game. About one `/games` call per
+    /// drops them, move a NatStat game NatStat put a day or so off ESPN's date
+    /// (only its date; never deletes one), report other date disagreements,
+    /// and remove excluded games. About one `/games` call per
     /// month of schedule left, cached for six hours. The nightly runs it.
     CbbdSchedule {
         #[arg(short, long)]

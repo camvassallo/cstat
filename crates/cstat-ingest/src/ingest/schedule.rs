@@ -145,6 +145,9 @@ pub async fn fetch_season(
 ///   no venue or status cannot blank one. That includes `tip_time`: a changed
 ///   time overwrites the stored one, but a game the feed reverts to "time not
 ///   set" keeps the last time it published rather than going back to TBA.
+/// - A date the CBBD schedule refresh corrected (`games.date_source`,
+///   migration 081: NatStat listed the game a day or so off ESPN's date) is
+///   kept; re-applying the feed's would move the game back every night.
 /// - `is_neutral_site` is promote-only and `is_conference` fills only when
 ///   unknown: `compute_all` derives both, and resetting them would rewrite
 ///   thousands of rows a night for compute to flip back.
@@ -225,7 +228,8 @@ pub async fn apply_season_schedule(
                        attendance, status, home_half1, home_half2, away_half1, away_half2,
                        venue_location, tip_time)
              ON CONFLICT (natstat_id) DO UPDATE SET
-                 game_date = EXCLUDED.game_date,
+                 game_date = CASE WHEN g.date_source IS NULL THEN EXCLUDED.game_date
+                                  ELSE g.game_date END,
                  home_team_id = COALESCE(EXCLUDED.home_team_id, g.home_team_id),
                  away_team_id = COALESCE(EXCLUDED.away_team_id, g.away_team_id),
                  home_score = COALESCE(EXCLUDED.home_score, g.home_score),
@@ -247,7 +251,8 @@ pub async fn apply_season_schedule(
                  updated_at = now()
              WHERE g.season = EXCLUDED.season
                AND g.home_score IS NULL AND g.away_score IS NULL
-               AND (EXCLUDED.game_date,
+               AND (CASE WHEN g.date_source IS NULL THEN EXCLUDED.game_date
+                         ELSE g.game_date END,
                     COALESCE(EXCLUDED.home_team_id, g.home_team_id),
                     COALESCE(EXCLUDED.away_team_id, g.away_team_id),
                     COALESCE(EXCLUDED.home_score, g.home_score),

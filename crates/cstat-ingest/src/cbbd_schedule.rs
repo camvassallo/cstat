@@ -12,9 +12,13 @@
 //!   game later (`ingest::games::adopt_cbbd_games`), so the season keeps one
 //!   row per game whichever source saw it first.
 //! - **Moves** a game it created when CBBD moves it (date, tip time, teams), and
-//!   **prunes** one CBBD postpones, cancels or stops listing. It never edits or
-//!   deletes a NatStat game: a date the two disagree on is reported instead, as
-//!   schedule parity.
+//!   **prunes** one CBBD postpones, cancels or stops listing.
+//! - **Corrects a NatStat date** NatStat lists a day or so off ESPN's (CBBD's
+//!   date is ESPN's), when the match is unambiguous ([`MAX_DATE_FIX_DAYS`]),
+//!   marking the game `games.date_source = 'cbbd'` (migration 081) so NatStat's
+//!   refresh keeps the date. It never deletes a NatStat game or changes
+//!   anything else on one; every other disagreement is reported, as schedule
+//!   parity.
 //! - **Removes excluded games** (`data/excluded_games.json`, NatStat or ESPN
 //!   key), which only NatStat's refresh used to do.
 //!
@@ -123,6 +127,9 @@ pub struct OurGame {
     pub tip_time: Option<NaiveTime>,
     pub is_neutral_site: bool,
     pub is_conference: Option<bool>,
+    /// `cbbd` when this step moved a NatStat game to CBBD's date (migration
+    /// 081); NatStat's schedule refresh then keeps the date.
+    pub date_source: Option<String>,
 }
 
 impl OurGame {
@@ -153,11 +160,22 @@ pub struct Move {
     pub to: Listing,
 }
 
+/// A NatStat game CBBD (ESPN's date) puts on another day: move it there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DateFix {
+    pub id: Uuid,
+    pub to: NaiveDate,
+    /// `label: from -> to`, for the report.
+    pub note: String,
+}
+
 /// What to write, and what was found.
 #[derive(Debug, Default)]
 pub struct Plan {
     pub creates: Vec<Listing>,
     pub moves: Vec<Move>,
+    /// NatStat games moved to CBBD's date ([`MAX_DATE_FIX_DAYS`]).
+    pub date_fixes: Vec<DateFix>,
     /// Created games to delete, with why.
     pub prunes: Vec<(Uuid, String)>,
     /// Why the vanished-game prune did not run, when it did not.
@@ -176,8 +194,66 @@ pub struct Plan {
     pub ambiguous: usize,
     /// CBBD games on no game of ours that may already be one (`label: why`).
     pub held_back: Vec<String>,
-    /// NatStat games CBBD lists on another date (`label: ours/cbbd`).
+    /// NatStat games CBBD lists on another date that were not moved
+    /// (`label: ours/cbbd (why)`).
     pub date_disagreements: Vec<String>,
+}
+
+/// The furthest a NatStat game is moved to CBBD's date. NatStat's wrong dates
+/// seen so far are one day off at the same tip time (Houston at Alabama listed
+/// on Dec 7, played Dec 8); a gap of weeks is a different game, or a NatStat
+/// duplicate, not a wrong date.
+pub const MAX_DATE_FIX_DAYS: i64 = 3;
+
+/// Whether a NatStat game `g` that `l` matched may move to `l`'s date, or why
+/// not. `unique` is whether the match is the only candidate (always true by
+/// event; for a match by teams, the pair has no other game of ours within a
+/// week).
+fn date_fix(
+    g: &OurGame,
+    l: &Listing,
+    ours: &[OurGame],
+    today: NaiveDate,
+    unique: bool,
+) -> Option<Result<DateFix, String>> {
+    if g.scored
+        || g.natstat_id.as_deref().is_some_and(is_cbbd_created)
+        || !l.scheduled()
+        || l.date == g.game_date
+    {
+        return None;
+    }
+    let no = |why: &str| {
+        Some(Err(format!(
+            "{}: ours {}/cbbd {} ({why})",
+            l.label, g.game_date, l.date
+        )))
+    };
+    if l.date < today {
+        return no("CBBD's date has passed");
+    }
+    if (l.date - g.game_date).num_days().abs() > MAX_DATE_FIX_DAYS {
+        return no("too far apart to be one game's wrong date");
+    }
+    if !unique {
+        return no("the pair has another game of ours that week");
+    }
+    let teams = [g.home_team_id, g.away_team_id];
+    let booked = ours.iter().any(|o| {
+        o.id != g.id
+            && o.game_date == l.date
+            && [o.home_team_id, o.away_team_id]
+                .iter()
+                .any(|t| t.is_some() && teams.contains(t))
+    });
+    if booked {
+        return no("a team already has a game of ours that day");
+    }
+    Some(Ok(DateFix {
+        id: g.id,
+        to: l.date,
+        note: format!("{}: {} -> {}", l.label, g.game_date, l.date),
+    }))
 }
 
 /// Decide what to write. Pure: everything comes in as arguments.
@@ -221,9 +297,12 @@ pub fn plan(listings: &[Listing], ours: &[OurGame], today: NaiveDate, complete: 
                             to: l.clone(),
                         });
                     }
-                } else if !g.scored && l.scheduled() && l.date != g.game_date {
-                    p.date_disagreements
-                        .push(format!("{}: ours {}/cbbd {}", l.label, g.game_date, l.date));
+                } else {
+                    match date_fix(g, l, ours, today, true) {
+                        Some(Ok(fix)) => p.date_fixes.push(fix),
+                        Some(Err(why)) => p.date_disagreements.push(why),
+                        None => {}
+                    }
                 }
             }
             Some(_) => p.ambiguous += 1,
@@ -267,18 +346,16 @@ pub fn plan(listings: &[Listing], ours: &[OurGame], today: NaiveDate, complete: 
         // tournament rematch), and the other meeting is not this one.
         let pair = l.teams();
         let gap = |g: &OurGame| (g.game_date - l.date).num_days().abs();
-        let twin = ours
+        let twins: Vec<&OurGame> = ours
             .iter()
             .filter(|g| g.teams() == pair && gap(g) <= crate::gap_fill::CREATE_SAME_PAIR_DAYS)
-            .min_by_key(|g| gap(g));
-        if let Some(g) = twin {
+            .collect();
+        if let Some(g) = twins.iter().copied().min_by_key(|g| gap(g)) {
             p.matched_by_teams += 1;
-            if !g.scored
-                && !g.natstat_id.as_deref().is_some_and(is_cbbd_created)
-                && g.game_date != l.date
-            {
-                p.date_disagreements
-                    .push(format!("{}: ours {}/cbbd {}", l.label, g.game_date, l.date));
+            match date_fix(g, l, ours, today, twins.len() == 1) {
+                Some(Ok(fix)) => p.date_fixes.push(fix),
+                Some(Err(why)) => p.date_disagreements.push(why),
+                None => {}
             }
             continue;
         }
@@ -360,13 +437,19 @@ pub struct ScheduleReport {
     pub excluded_listings: usize,
     pub ambiguous: usize,
     pub held_back: Vec<String>,
+    /// NatStat games moved to CBBD's date (`label: from -> to`).
+    pub dates_fixed: Vec<String>,
     pub date_disagreements: Vec<String>,
     pub calls_remaining: Option<i64>,
 }
 
 impl ScheduleReport {
     pub fn written(&self) -> usize {
-        self.created + self.moved + self.pruned + self.excluded_removed as usize
+        self.created
+            + self.moved
+            + self.pruned
+            + self.dates_fixed.len()
+            + self.excluded_removed as usize
     }
 
     /// The ledger notes: counts, then the first few of each list.
@@ -374,7 +457,7 @@ impl ScheduleReport {
         let mut s = format!(
             "{} listed, {} on games of ours by event, {} by teams; {} created, {} moved, {} pruned{}; \
              {} held back as possibly ours, {} with a side not ours; \
-             {} NatStat date disagreements; {} excluded removed",
+             {} NatStat dates corrected, {} left as disagreements; {} excluded removed",
             self.listed,
             self.matched,
             self.matched_by_teams,
@@ -388,6 +471,7 @@ impl ScheduleReport {
             },
             self.held_back.len(),
             self.unmapped,
+            self.dates_fixed.len(),
             self.date_disagreements.len(),
             self.excluded_removed,
         );
@@ -395,6 +479,7 @@ impl ScheduleReport {
             let _ = write!(s, "; {n}");
         }
         for (what, list) in [
+            ("corrected", &self.dates_fixed),
             ("date", &self.date_disagreements),
             ("held", &self.held_back),
         ] {
@@ -462,8 +547,9 @@ impl ScheduleReport {
             self.excluded_removed, self.excluded_held
         );
         for (title, list) in [
+            ("NatStat games moved to CBBD's date", &self.dates_fixed),
             (
-                "NatStat games CBBD lists on another date",
+                "NatStat games CBBD lists on another date, not moved",
                 &self.date_disagreements,
             ),
             ("held back as possibly ours", &self.held_back),
@@ -593,7 +679,7 @@ pub async fn apply(
         "SELECT g.id, g.natstat_id, g.game_date, g.home_team_id, g.away_team_id, \
                 (g.home_score IS NOT NULL OR g.away_score IS NOT NULL) AS scored, \
                 g.espn_id, b.source_event_id AS broadcast_event, g.tip_time, \
-                g.is_neutral_site, g.is_conference \
+                g.is_neutral_site, g.is_conference, g.date_source \
          FROM games g LEFT JOIN game_broadcasts b ON b.game_id = g.id \
          WHERE g.season = $1 AND g.game_date >= $2",
     )
@@ -613,6 +699,7 @@ pub async fn apply(
     report.prune_note = p.prune_note.clone();
     report.held_back = p.held_back.clone();
     report.date_disagreements = p.date_disagreements.clone();
+    report.dates_fixed = p.date_fixes.iter().map(|f| f.note.clone()).collect();
 
     let dry_run = report.dry_run;
     write(pool, season, &p, dry_run, report).await
@@ -707,6 +794,29 @@ async fn write(
         .rows_affected() as usize;
     }
 
+    if !p.date_fixes.is_empty() {
+        let f = &p.date_fixes;
+        let fixed = sqlx::query(
+            "UPDATE games g SET game_date = u.game_date, date_source = 'cbbd', updated_at = now() \
+             FROM UNNEST($1::uuid[], $2::date[]) AS u(id, game_date) \
+             WHERE g.id = u.id AND NOT starts_with(coalesce(g.natstat_id, ''), $3) \
+               AND g.home_score IS NULL AND g.away_score IS NULL",
+        )
+        .bind(f.iter().map(|x| x.id).collect::<Vec<_>>())
+        .bind(f.iter().map(|x| x.to).collect::<Vec<_>>())
+        .bind(CBBD_CREATED_PREFIX)
+        .execute(&mut *tx)
+        .await
+        .context("moving NatStat games to CBBD's date")?
+        .rows_affected() as usize;
+        if fixed != f.len() {
+            warn!(
+                planned = f.len(),
+                fixed, "some NatStat games changed under the date fix and were left alone"
+            );
+        }
+    }
+
     if !p.prunes.is_empty() {
         let ids: Vec<Uuid> = p.prunes.iter().map(|(id, _)| *id).collect();
         let blocked = PRUNE_BLOCKERS
@@ -783,6 +893,7 @@ mod tests {
             tip_time: None,
             is_neutral_site: false,
             is_conference: Some(false),
+            date_source: None,
         }
     }
 
@@ -807,12 +918,43 @@ mod tests {
     #[test]
     fn natstats_game_beyond_the_broadcast_window_matches_by_teams() {
         // NatStat has the game with no ESPN event yet, a day off CBBD's date:
-        // the same game, reported as a date disagreement, never a second copy.
+        // the same game, moved to CBBD's date, never a second copy.
         let ours = [game(10, "1517000", "2026-12-21", 1, 2)];
         let p = plan(&[listing("e1", "2026-12-20", 2, 1)], &ours, d(TODAY), true);
         assert!(p.creates.is_empty());
         assert!(p.held_back.is_empty());
         assert_eq!(p.matched_by_teams, 1);
+        assert_eq!(p.date_fixes.len(), 1);
+        assert_eq!(p.date_fixes[0].to, d("2026-12-20"));
+    }
+
+    #[test]
+    fn a_natstat_date_is_left_alone_when_the_fix_is_not_safe() {
+        // Too far apart to be one game's wrong date.
+        let far = [game(10, "1517000", "2026-12-20", 1, 2)];
+        let p = plan(&[listing("e1", "2026-12-15", 1, 2)], &far, d(TODAY), true);
+        assert!(p.date_fixes.is_empty());
+        assert_eq!(p.date_disagreements.len(), 1);
+        // A team already has a game of ours on CBBD's date.
+        let booked = [
+            game(10, "1517000", "2026-12-20", 1, 2),
+            game(11, "1517001", "2026-12-19", 1, 3),
+        ];
+        let ls = [
+            listing("e1", "2026-12-19", 1, 2),
+            listing("e2", "2026-12-19", 1, 3),
+        ];
+        let p = plan(&ls, &booked, d(TODAY), true);
+        assert!(p.date_fixes.is_empty());
+        assert!(p.date_disagreements[0].contains("already has a game"));
+        // The pair has two games of ours that week: which one CBBD means is
+        // not certain enough to move either.
+        let two = [
+            game(10, "1517000", "2026-12-14", 1, 2),
+            game(11, "1517001", "2026-12-18", 2, 1),
+        ];
+        let p = plan(&[listing("e1", "2026-12-15", 1, 2)], &two, d(TODAY), true);
+        assert!(p.date_fixes.is_empty());
         assert_eq!(p.date_disagreements.len(), 1);
     }
 
@@ -879,7 +1021,7 @@ mod tests {
     }
 
     #[test]
-    fn a_created_game_follows_cbbd_and_a_natstat_game_is_only_reported() {
+    fn a_created_game_follows_cbbd_and_a_natstat_game_gets_cbbds_date() {
         let mut created = game(10, &created_id("e1"), "2026-12-10", 1, 2);
         created.espn_id = Some("e1".into());
         let mut natstat = game(11, "1517000", "2026-12-12", 3, 4);
@@ -892,7 +1034,9 @@ mod tests {
         assert_eq!(p.moves.len(), 1);
         assert_eq!(p.moves[0].id, t(10));
         assert_eq!(p.moves[0].to.date, d("2026-12-11"));
-        assert_eq!(p.date_disagreements.len(), 1);
+        assert_eq!(p.date_fixes.len(), 1);
+        assert_eq!(p.date_fixes[0].id, t(11));
+        assert!(p.date_disagreements.is_empty());
         assert!(p.prunes.is_empty());
     }
 

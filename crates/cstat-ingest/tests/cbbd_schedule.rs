@@ -29,7 +29,8 @@ fn ddl() -> Vec<&'static str> {
         "CREATE TEMP TABLE games (id uuid PRIMARY KEY, natstat_id text UNIQUE, season int, \
             game_date date, home_team_id uuid, away_team_id uuid, home_score int, away_score int, \
             status text, is_neutral_site bool NOT NULL DEFAULT false, is_conference bool, \
-            tip_time time, venue text, espn_id text, updated_at timestamp DEFAULT now(), \
+            tip_time time, venue text, espn_id text, date_source text, \
+            updated_at timestamp DEFAULT now(), \
             UNIQUE (espn_id, season))",
         "CREATE TEMP TABLE game_broadcasts (game_id uuid PRIMARY KEY, source_event_id text)",
         "CREATE TEMP TABLE schedules (game_id uuid)",
@@ -187,12 +188,13 @@ async fn a_game_natstat_never_listed_is_created_once() {
 }
 
 #[tokio::test]
-async fn a_natstat_game_is_never_moved_or_deleted() {
+async fn a_natstat_game_gets_cbbds_date_but_is_never_deleted() {
     let Some(pool) = isolated_pool().await else {
         return;
     };
     // NatStat's game, tied to its event by the broadcasts step, which CBBD
-    // lists a day later; and one more NatStat game CBBD does not list at all.
+    // (ESPN's date) lists a day later: NatStat's wrong date. One more NatStat
+    // game CBBD does not list at all, which stays where it is.
     let tied = insert_game(&pool, "1517000", "2026-12-12", 1, 2).await;
     sqlx::query("INSERT INTO game_broadcasts VALUES ($1, '401990002')")
         .bind(tied)
@@ -200,18 +202,39 @@ async fn a_natstat_game_is_never_moved_or_deleted() {
         .await
         .unwrap();
     insert_game(&pool, "1517001", "2026-12-14", 3, 4).await;
+    // And one CBBD lists a week off: not one game's wrong date.
+    insert_game(&pool, "1517003", "2026-12-20", 1, 4).await;
 
-    let r = run(&pool, &[listing("401990002", "2026-12-13", 1, 2)], false).await;
-    assert_eq!(r.written(), 0);
-    assert_eq!(r.date_disagreements.len(), 1);
+    let listings = [
+        listing("401990002", "2026-12-13", 1, 2),
+        listing("401990008", "2026-12-26", 1, 4),
+    ];
+    let r = run(&pool, &listings, false).await;
+    assert_eq!(r.dates_fixed.len(), 1);
     assert_eq!(
         game_date_of(&pool, "1517000").await,
-        Some(day("2026-12-12"))
+        Some(day("2026-12-13"))
     );
+    let source: Option<String> =
+        sqlx::query_scalar("SELECT date_source FROM games WHERE natstat_id = '1517000'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(source.as_deref(), Some("cbbd"));
     assert_eq!(
         game_date_of(&pool, "1517001").await,
         Some(day("2026-12-14"))
     );
+    assert_eq!(
+        game_date_of(&pool, "1517003").await,
+        Some(day("2026-12-20"))
+    );
+    assert_eq!(r.date_disagreements.len(), 1);
+    assert_eq!(r.pruned, 0);
+
+    // The next night the date already agrees: nothing to write.
+    let again = run(&pool, &listings, false).await;
+    assert_eq!(again.written(), 0);
 }
 
 #[tokio::test]
