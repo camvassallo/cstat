@@ -5050,8 +5050,21 @@ pub async fn compute_all(
     // seasons, so a late result anywhere moves every later rating of the
     // teams in it. Writes only the rows that changed. Reads only `games` and
     // `teams`, after the swap repairs above have set each game's sides.
+    //
+    // Fail-soft until a served model reads `team_game_elo`: an error here
+    // would otherwise fail `compute` and abort the nightly before the
+    // projection sweeps and the pregame freeze, over a table nothing serves.
+    // The table is left as the last good refresh wrote it, and the next run
+    // recomputes the whole history anyway. Make it `?` again when the game
+    // models switch to this rating (the step-6 second slice).
     info!("step 22/22: in-house Elo");
-    report.team_elo = crate::team_elo::refresh_team_elo(pool).await?.written as u64;
+    report.team_elo = match crate::team_elo::refresh_team_elo(pool).await {
+        Ok(r) => r.written as u64,
+        Err(e) => {
+            warn!(error = %e, "in-house Elo refresh failed; team_game_elo left as it was");
+            0
+        }
+    };
 
     info!(season, "compute pipeline complete");
     Ok(report)
