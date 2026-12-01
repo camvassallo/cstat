@@ -4877,10 +4877,16 @@ pub async fn get_team_coach(
             cr.n_seasons,
             cr.first_season,
             cr.last_season
-        FROM coach_seasons cs
+        -- Join on the program and season, not `cs.team_id`: the coach ingest
+        -- writes a season it has no team rows for yet with `team_id` NULL and
+        -- only `team_natstat_id` set, so a `team_id` join hid the card for
+        -- every team in the season being played.
+        FROM teams t
+        JOIN coach_seasons cs
+          ON cs.team_natstat_id = t.natstat_id AND cs.season = t.season
         JOIN coaches c ON c.id = cs.coach_id
         LEFT JOIN coach_ratings cr ON cr.coach_id = c.id
-        WHERE cs.team_id = $1
+        WHERE t.id = $1
         -- A team can have two coach_seasons rows (coachdict name variants) that
         -- resolve to the same coach but may differ on is_new_hc; pick
         -- deterministically, preferring a row with a known flag.

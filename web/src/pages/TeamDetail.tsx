@@ -32,7 +32,7 @@ import { onOffColor, signedRtg, adjOnOff, adjOnOffTitle } from '../components/on
 import { compareValues, type SortDir } from '../components/tableSort';
 import { SortHeader, StickyHeader } from '../components/TableHeaders';
 import { pctileTextColor } from '../components/pctile';
-import { fracPct, pointPct } from '../components/format';
+import { classYearLabel, classYearRank, fracPct, heightString, pointPct } from '../components/format';
 import { SeasonLink } from '../components/SeasonLink';
 import {
   EARLIEST_PROJECTABLE_YEAR,
@@ -746,6 +746,8 @@ function TeamLineupsPanel({ teamId, season }: { teamId: string; season: number }
 
 type RosterSortKey =
   | 'name'
+  | 'class_year'
+  | 'height_inches'
   | 'campom'
   | 'campom_o'
   | 'campom_d'
@@ -845,7 +847,8 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
         ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
         : // First click = best-first: ascending for name and for RAPM-D
           // (points allowed, lower is better), descending otherwise.
-          { key, dir: key === 'name' || key === 'rapm_d' ? 'asc' : 'desc' },
+          // Class year starts youngest-first.
+          { key, dir: key === 'name' || key === 'rapm_d' || key === 'class_year' ? 'asc' : 'desc' },
     );
   };
 
@@ -869,6 +872,7 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
     // "—" rows sink to the end instead of clustering mid-table on hidden
     // values (the O/D halves share rapm_net's floor gate).
     const val = (p: RosterEntry) => {
+      if (sort.key === 'class_year') return classYearRank(p.class_year);
       if (sort.key === 'rapm_net') return adjOnOff(p);
       if (sort.key === 'rapm_o') return adjOnOff(p) != null ? p.rapm_o : null;
       if (sort.key === 'rapm_d') return adjOnOff(p) != null ? p.rapm_d : null;
@@ -924,6 +928,8 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
               className="left-7 z-20 border-r border-gray-700"
             />
             <StickyHeader>Archetype</StickyHeader>
+            <SortHeader label="Cl" sortKey="class_year" current={sort} onSort={onSort} title="Class year" />
+            <SortHeader label="Ht" sortKey="height_inches" current={sort} onSort={onSort} align="right" title="Height" />
               <SortHeader
                 label="CAM"
                 sortKey="campom"
@@ -1076,6 +1082,12 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
                     <span className="text-gray-600 text-xs">—</span>
                   )}
                 </td>
+                <td className="py-2 px-2 text-xs text-gray-400">
+                  {classYearLabel(p.class_year) ?? <span className="text-gray-600">—</span>}
+                </td>
+                <td className="py-2 px-2 text-right text-xs text-gray-400 tabular-nums">
+                  {heightString(p.height_inches) ?? <span className="text-gray-600">—</span>}
+                </td>
                 <td className="py-2 px-2 text-right border-l border-gray-800">
                   {p.campom != null ? (
                     <span
@@ -1192,7 +1204,7 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
             ))}
           {sorted.length === 0 && (
             <tr>
-              <td colSpan={14} className="py-6 text-center text-gray-500 text-sm">
+              <td colSpan={16} className="py-6 text-center text-gray-500 text-sm">
                 No roster data.
               </td>
             </tr>
