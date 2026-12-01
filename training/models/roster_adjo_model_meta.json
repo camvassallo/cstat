@@ -1,21 +1,22 @@
 {
   "model": "roster_adjo_model",
-  "trained_at": "2026-10-26",
+  "trained_at": "2026-12-01",
   "target": "adj_offense_relative_to_base_league_mean",
   "serve_add_back": "league mean adj_offense of the base season (team_season_stats, every team with an AdjO)",
   "league_mean_adjo_by_season": {
-    "2015": 100.83219373219366,
+    "2015": 100.83219373219373,
     "2016": 102.72108262108262,
-    "2017": 102.63304843304844,
-    "2018": 103.25014245014243,
-    "2019": 102.25382436260612,
+    "2017": 102.63304843304843,
+    "2018": 103.25014245014248,
+    "2019": 102.25382436260621,
     "2020": 100.40793201133148,
-    "2021": 100.2625360230547,
+    "2021": 100.26253602305478,
     "2022": 101.21005586592184,
-    "2023": 102.5063360881542,
+    "2023": 102.50633608815428,
     "2024": 104.30828729281764,
-    "2025": 105.33269230769243,
-    "2026": 107.44917582417591
+    "2025": 105.3326923076924,
+    "2026": 107.44917582417577,
+    "2027": 105.23260273972608
   },
   "decomposition": "NET+O+D reconciled: O' = O + r/2, D' = D - r/2, r = net - (O - D) at serve time (#378)",
   "seasons": [
@@ -68,17 +69,17 @@
   "frame_source": "ex_ante_backtest_composition",
   "cam_v3_coverage": {
     "frame": "roster_impact_ex_ante.json",
-    "frame_sha256": "62bda85cbd5a4ed92c5c99506f97e66623d3ec27d853ea9d0e4810349b887513",
+    "frame_sha256": "0499287813c9e49acd2945a62766b2a064e17b64365c26db4911c4e4fc8afba8",
     "frame_provenance": {
       "composition": "ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3",
-      "generated_at": "2026-10-26T22:05:55.233556+00:00",
+      "generated_at": "2026-12-01T22:32:51.226719+00:00",
       "oof_snapshot": {
         "freshman_oof_predictions": {
-          "max_created_at": "2026-10-26 22:05:46.572299+00",
+          "max_created_at": "2026-12-01 22:32:42.362886+00",
           "n_rows": 5986
         },
         "trajectory_oof_predictions": {
-          "max_created_at": "2026-10-26 22:05:19.808605+00",
+          "max_created_at": "2026-12-01 22:32:05.73331+00",
           "n_rows": 25325
         }
       },
@@ -115,165 +116,169 @@
   "input_provenance": {
     "trajectory_oof_predictions": {
       "n_rows": 25325,
-      "digest": "75ea2f7bee9aba6285e73b2886c5f882",
+      "digest": "e90227e68f8bf57792cc517561df06ad",
       "by_season": {
         "2016": {
           "n_rows": 2080,
-          "digest": "2121655b8aada0813fbfb14e54b9bf4f"
+          "digest": "d5f48e0163d4025f02e6d5abfd57f245"
         },
         "2017": {
           "n_rows": 2139,
-          "digest": "dea480108d30bfc195b7b6d3c56e3528"
+          "digest": "90f43a6f0eb07fc86c210f3ff032fc27"
         },
         "2018": {
           "n_rows": 2114,
-          "digest": "2f20a2e815881f1084962b34b5f0e46a"
+          "digest": "12a7fd1f1518a9db69e53d79408b7e9b"
         },
         "2019": {
           "n_rows": 2080,
-          "digest": "8025df011a2d1a282f5f79bf711ce916"
+          "digest": "6c6d97ad0c37b96366cbec69bfc8a90d"
         },
         "2020": {
           "n_rows": 2140,
-          "digest": "4eead15e9bc5a25d260bfc6767b54379"
+          "digest": "3d7fa4d1be6c8fac1351014ce23f9901"
         },
         "2021": {
           "n_rows": 2213,
-          "digest": "5ad6b5ab8f0a6e438c09d321b15908b8"
+          "digest": "d1d6a79b167856282cd8b4c24b1b26ac"
         },
         "2022": {
           "n_rows": 2671,
-          "digest": "783fc5781ee2535fe42b22770f277164"
+          "digest": "5b7155ab2b129014616464e882637a21"
         },
         "2023": {
           "n_rows": 2477,
-          "digest": "196bb5067ec50bfd58bb72f06bf05d0a"
+          "digest": "87d6923d9aa99dc5444a69b9933e4f1a"
         },
         "2024": {
           "n_rows": 2551,
-          "digest": "659be748b4b446d88b2107cfcf15cdaa"
+          "digest": "7642e9c85c35165a0f1a8b82d0017147"
         },
         "2025": {
           "n_rows": 2541,
-          "digest": "49e7403623201299276d7b4a1ba901cf"
+          "digest": "0464872eb9352311ea058c9333d923ee"
         },
         "2026": {
           "n_rows": 2319,
-          "digest": "4beb31ce27b71c0364571214759f9699"
+          "digest": "cf8c4e9ecad91afbb92875da17ef134b"
         }
       }
     },
     "freshman_oof_predictions": {
       "n_rows": 5986,
-      "digest": "c5a9144a613a7216a25541ad88cb3f81",
+      "digest": "15a82f71164a6f0c635e3f92626d504c",
       "by_season": {
         "2015": {
           "n_rows": 545,
-          "digest": "49e390415a0b8e05af791291e4bf83e4"
+          "digest": "50437094e4054cda487299715fa84659"
         },
         "2016": {
           "n_rows": 431,
-          "digest": "25de68451b5471a87fe8642a34ca1d3b"
+          "digest": "778109d61453b91c4439b51a55a0e483"
         },
         "2017": {
           "n_rows": 441,
-          "digest": "70fdf32dde30355ebb79634d240776e7"
+          "digest": "e100d2a59ebf43e786de121c97ed436d"
         },
         "2018": {
           "n_rows": 528,
-          "digest": "f7871544cf2ee85e9588f49886f7e28b"
+          "digest": "d753b034dcc9af71b10bef97b40e1387"
         },
         "2019": {
           "n_rows": 507,
-          "digest": "2fa534c0ffbd951241d3269a3e146661"
+          "digest": "26d8027128af4698186cedd72785d64f"
         },
         "2020": {
           "n_rows": 549,
-          "digest": "2939766c2ca1766f7d6ecc9d2310af92"
+          "digest": "0bdd06d5867b5abfa0bff1becc541fdf"
         },
         "2021": {
           "n_rows": 514,
-          "digest": "c02abf6afb1cf33975478249e40df13a"
+          "digest": "6bc61ec3edf5f0351f95123868262447"
         },
         "2022": {
           "n_rows": 398,
-          "digest": "df9722db826750a41665f58c3d34ed71"
+          "digest": "97b9e3833102f4777094d5bd2d46958a"
         },
         "2023": {
           "n_rows": 521,
-          "digest": "5a7ea2617ea425a25a9db5086a717e8f"
+          "digest": "cccb7c875899ce25fc8d9cde6e5187f8"
         },
         "2024": {
           "n_rows": 556,
-          "digest": "16bdfee106f1033148c4a8ffa4c845f0"
+          "digest": "084810892633aa7245fdbe7c4152421d"
         },
         "2025": {
           "n_rows": 507,
-          "digest": "6fd9538b52444edb8f8b37dff79f566a"
+          "digest": "98dc3536efbf72ddd8888ed4599a7d1b"
         },
         "2026": {
           "n_rows": 489,
-          "digest": "42b5c11cf3742b04d3f77b3259d53357"
+          "digest": "21a727311ddfee88d228247f6d764cb4"
         }
       }
     },
     "torvik_player_stats.cam_v3": {
-      "n_rows": 58400,
-      "digest": "015617dbbd450e7e9f59b677ecc3ad0a",
+      "n_rows": 63152,
+      "digest": "0bc2271462565baee02590c288e5a6bc",
       "by_season": {
         "2015": {
           "n_rows": 4723,
-          "digest": "2979e1e4b2b174452d6dbe4cb989f650"
+          "digest": "050d76304eca8477ba21171ded511e1c"
         },
         "2016": {
           "n_rows": 4696,
-          "digest": "fb8a501ba59bae94c18c2f8dfe965c93"
+          "digest": "81800d1267e5479744be3bdaf71b6332"
         },
         "2017": {
           "n_rows": 4742,
-          "digest": "0b66dccb71837bc8de2215b440d3960e"
+          "digest": "a62c7e3939f916cafd8f79b2a865b9bc"
         },
         "2018": {
           "n_rows": 4703,
-          "digest": "4314661d0f0a05cbae46e93c1a34b989"
+          "digest": "14c27ff1f1d2234138c72d325444bab8"
         },
         "2019": {
           "n_rows": 4739,
-          "digest": "d278740afa24b17259d30de1011576b5"
+          "digest": "c3bb42383b0c4c5e27bd4f3763a18548"
         },
         "2020": {
           "n_rows": 4733,
-          "digest": "705e45c5aa7ac45abf7b3e3dbbead702"
+          "digest": "ea6e41c16115a0be4bb4129decd6d54c"
         },
         "2021": {
           "n_rows": 4970,
-          "digest": "cad4e61ae5f6f6d01f14a8fafabfa91e"
+          "digest": "700d0216e513aed3a90aa5dc12e0cc6d"
         },
         "2022": {
           "n_rows": 5011,
-          "digest": "070fdf11f4b314abe5679e095222681c"
+          "digest": "f0b52eb29b9f8d207a7bbf8cb83489c3"
         },
         "2023": {
           "n_rows": 5043,
-          "digest": "6a982523adcef688806e37dd207cfc27"
+          "digest": "3ef498325b61fc8685f6b3b1e4696110"
         },
         "2024": {
           "n_rows": 5002,
-          "digest": "1f175b872f1130060b5665e1ddd4e241"
+          "digest": "4bc74262d650e82323edbaf77eee3154"
         },
         "2025": {
           "n_rows": 5060,
-          "digest": "a1326b7d08e26b58a4a209600eae77f6"
+          "digest": "f45d24fb4d72ebdd4e39801c63a647b8"
         },
         "2026": {
           "n_rows": 4978,
-          "digest": "efd1e79e2eb73dd5690da1247bef834e"
+          "digest": "7ff35dd050dbb47d94dbd661fe3b4608"
+        },
+        "2027": {
+          "n_rows": 4752,
+          "digest": "9564fe12996f1efcc3142be2b7312fe2"
         }
       }
     },
     "player_archetypes": {
-      "n_rows": 40814,
-      "digest": "3134883874a1d3a5d4456b445b2160d5",
+      "n_rows": 44340,
+      "digest": "49b0563a3a5643da49fe77f77f289eda",
       "by_season": {
         "2015": {
           "n_rows": 3078,
@@ -322,12 +327,16 @@
         "2026": {
           "n_rows": 3619,
           "digest": "1af6685fb511c543580331bd596caa26"
+        },
+        "2027": {
+          "n_rows": 3526,
+          "digest": "f2b5b694de562844d30b223d52454398"
         }
       }
     },
     "team_season_stats.adj": {
-      "n_rows": 4268,
-      "digest": "ad4a9438ef447c055cb240b110550210",
+      "n_rows": 4633,
+      "digest": "9bc1c02bdfd9aed41f1a0da0d3dc6fe8",
       "by_season": {
         "2015": {
           "n_rows": 351,
@@ -376,12 +385,16 @@
         "2026": {
           "n_rows": 364,
           "digest": "bb02df280458941e95193eea0f2fdb03"
+        },
+        "2027": {
+          "n_rows": 365,
+          "digest": "fc46b2ba6a0502a66133554b7f022b6d"
         }
       }
     },
     "recruits": {
-      "n_rows": 12630,
-      "digest": "af960ef45c9799712643cc8217976f1e",
+      "n_rows": 12916,
+      "digest": "4e0a1d3d67d2f2419dc153087c81f663",
       "by_season": {
         "2014": {
           "n_rows": 1005,
@@ -433,17 +446,21 @@
         },
         "2026": {
           "n_rows": 732,
-          "digest": "849465e03e38297a98576e49aee86930"
+          "digest": "864c8609a55e9e992aa58378262d3bcc"
         },
         "2027": {
-          "n_rows": 438,
-          "digest": "b48098afc1fbc64b785f7b684a98518b"
+          "n_rows": 442,
+          "digest": "220958a73f133a56fa89694b20ff4844"
+        },
+        "2028": {
+          "n_rows": 282,
+          "digest": "842d031fd3be1e86c09c8c17ba904b8e"
         }
       }
     },
     "transfers": {
-      "n_rows": 7214,
-      "digest": "023931051cee8172feef1a5ba1937b32",
+      "n_rows": 7217,
+      "digest": "804d0bcc682370afa53dbbf7d3bdbe0c",
       "by_season": {
         "2015": {
           "n_rows": 2,
@@ -490,14 +507,14 @@
           "digest": "0bab48e3164e8fe8260aa4c273db7f18"
         },
         "2026": {
-          "n_rows": 1591,
-          "digest": "762e95d4fd0c4e6d47ed7f6633bc77bf"
+          "n_rows": 1594,
+          "digest": "62c20934965eba9937c0be65a6413ce6"
         }
       }
     },
     "draft_entrants": {
-      "n_rows": 545,
-      "digest": "4389876ad4bfc6c7738cdd40f25c9ca9",
+      "n_rows": 546,
+      "digest": "75223892f9f5c2e55fbada993cbd1264",
       "by_season": {
         "2015": {
           "n_rows": 46,
@@ -544,28 +561,28 @@
           "digest": "30157140f18e4af75b42909092f3ce06"
         },
         "2026": {
-          "n_rows": 25,
-          "digest": "496f80ef62c5f7402332c5e2e3ddda77"
+          "n_rows": 26,
+          "digest": "bbf4a3bbdeb2384b54720e3281d984e8"
         }
       }
     },
     "player_departures": {
-      "n_rows": 1,
-      "digest": "d2c73486cde8e33352522936e54234c1",
+      "n_rows": 2,
+      "digest": "0ef0cef4ac72336853860fae440fd737",
       "by_season": {
         "2026": {
-          "n_rows": 1,
-          "digest": "d2c73486cde8e33352522936e54234c1"
+          "n_rows": 2,
+          "digest": "0ef0cef4ac72336853860fae440fd737"
         }
       }
     },
     "player_returns": {
-      "n_rows": 236,
-      "digest": "3a102363cc15b9f70ea4b537794985df",
+      "n_rows": 173,
+      "digest": "8e8993d81da2a791d67cd013efa3d8cd",
       "by_season": {
         "2026": {
-          "n_rows": 236,
-          "digest": "3a102363cc15b9f70ea4b537794985df"
+          "n_rows": 173,
+          "digest": "8e8993d81da2a791d67cd013efa3d8cd"
         }
       }
     }
@@ -573,114 +590,114 @@
   "oof_provenance": {
     "trajectory_oof_predictions": {
       "n_rows": 25325,
-      "digest": "75ea2f7bee9aba6285e73b2886c5f882"
+      "digest": "e90227e68f8bf57792cc517561df06ad"
     },
     "freshman_oof_predictions": {
       "n_rows": 5986,
-      "digest": "c5a9144a613a7216a25541ad88cb3f81"
+      "digest": "15a82f71164a6f0c635e3f92626d504c"
     }
   },
-  "final_n_estimators": 142,
+  "final_n_estimators": 147,
   "walk_forward": {
     "walk_from": 2021,
     "per_season": {
       "2021": {
-        "mae": 3.894821263572162,
-        "rmse": 4.887340098801326,
-        "r2": 0.6831808450437291,
-        "bias": -0.08435085625346556,
+        "mae": 3.857097203104975,
+        "rmse": 4.832181627258421,
+        "r2": 0.6902917262939685,
+        "bias": 0.009680113118174627,
         "n": 334
       },
       "2022": {
-        "mae": 3.972323552121756,
-        "rmse": 4.899144146651814,
-        "r2": 0.6375473693876696,
-        "bias": -1.7153375067198817,
+        "mae": 4.004365944185059,
+        "rmse": 4.9252405110327,
+        "r2": 0.6336757185265489,
+        "bias": -1.7794131928229031,
         "n": 326
       },
       "2023": {
-        "mae": 3.954900731444059,
-        "rmse": 4.814722940676833,
-        "r2": 0.6276220197070574,
-        "bias": -1.3922131244096358,
+        "mae": 3.9471116855517474,
+        "rmse": 4.83321124713143,
+        "r2": 0.6247567015391027,
+        "bias": -1.386993198191662,
         "n": 328
       },
       "2024": {
-        "mae": 3.999562312418375,
-        "rmse": 4.991219308032003,
-        "r2": 0.6792699646185252,
-        "bias": -1.5672157761654046,
+        "mae": 3.980751008065143,
+        "rmse": 4.982499639991794,
+        "r2": 0.6803896175058741,
+        "bias": -1.5650234632253073,
         "n": 338
       },
       "2025": {
-        "mae": 3.796882442267807,
-        "rmse": 4.749672874385856,
-        "r2": 0.7341305328612575,
-        "bias": -0.7887834703454046,
+        "mae": 3.77577807180709,
+        "rmse": 4.743675317928742,
+        "r2": 0.7348015518671174,
+        "bias": -0.7793207154774014,
         "n": 325
       },
       "2026": {
-        "mae": 4.23454734148903,
-        "rmse": 5.348692036725538,
-        "r2": 0.699315215277686,
-        "bias": -1.7138887883639662,
+        "mae": 4.227486160235764,
+        "rmse": 5.3307999787547065,
+        "r2": 0.7013235086648808,
+        "bias": -1.6649933309552962,
         "n": 310
       }
     },
     "pooled": {
-      "mae": 3.973280852184851,
-      "rmse": 4.948836581680238,
-      "r2": 0.6841816865953788,
-      "bias": -1.2041806234496135,
+      "mae": 3.963023365751542,
+      "rmse": 4.9414062777952035,
+      "r2": 0.6851293292833448,
+      "bias": -1.1882684384406488,
       "n": 1961
     }
   },
   "backtest_loso": {
-    "pooled_mae": 3.8814111541635294,
+    "pooled_mae": 3.8894397310123385,
     "naive_mae": 6.986748614336653,
     "per_season": {
       "2016": {
-        "mae": 4.268130492114962,
+        "mae": 4.255572617545757,
         "n": 331
       },
       "2017": {
-        "mae": 3.6949492542609907,
+        "mae": 3.683339656169629,
         "n": 332
       },
       "2018": {
-        "mae": 3.559162574124232,
+        "mae": 3.5498742824429517,
         "n": 336
       },
       "2019": {
-        "mae": 4.184683687543797,
+        "mae": 4.125152517429918,
         "n": 327
       },
       "2020": {
-        "mae": 4.093227262130917,
+        "mae": 4.166047917538756,
         "n": 338
       },
       "2021": {
-        "mae": 3.9698603161754287,
+        "mae": 3.9562604988296264,
         "n": 334
       },
       "2022": {
-        "mae": 3.589875548502423,
+        "mae": 3.6430395127287314,
         "n": 326
       },
       "2023": {
-        "mae": 3.771374503680033,
+        "mae": 3.7505900166183253,
         "n": 328
       },
       "2024": {
-        "mae": 3.7983013882833063,
+        "mae": 3.814577415007586,
         "n": 338
       },
       "2025": {
-        "mae": 3.5954955658259733,
+        "mae": 3.6720401208033318,
         "n": 325
       },
       "2026": {
-        "mae": 4.184692075647252,
+        "mae": 4.180623469974612,
         "n": 310
       }
     }

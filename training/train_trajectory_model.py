@@ -73,7 +73,7 @@ from sklearn.model_selection import KFold
 
 from export_onnx import canonical_opset_order
 from walk_forward import WALK_FROM, loso_on_same_rows, regression_walk_forward
-from db import canonical_frame_order, get_engine
+from db import canonical_frame_order, get_engine, in_progress_seasons
 from provenance import input_provenance
 from recruit_features import RECRUIT_FEATURE_NAMES, derive_recruit_features
 
@@ -119,6 +119,15 @@ WITH base AS (
       AND a.cam_gbpm_v3_psos IS NOT NULL
       AND b.cam_gbpm_v3_psos IS NOT NULL
       AND a.season = ANY(%(seasons)s)
+      -- A target season still being played is not a target: its CAM is a
+      -- few games shrunk by GP/(GP+8), and once the in-progress season has
+      -- Torvik rows the 2026 -> 2027 pairs joined the fit and pulled every
+      -- projection toward zero (top-25 served MAE 5.18 -> 5.40). Same rule as
+      -- `compute::season_in_progress`: any game not Final.
+      AND NOT EXISTS (
+          SELECT 1 FROM games g
+           WHERE g.season = b.season AND g.status IS DISTINCT FROM 'Final'
+      )
 )
 SELECT
     base.torvik_pid,
@@ -406,6 +415,9 @@ def build_dataset() -> pd.DataFrame:
         pd.read_sql(PAIRED_QUERY, engine, params={"seasons": list(SEASONS)})
     )
     print(f"Loaded {len(df):,} paired (season_N → season_N+1) rows.")
+    skipped = [s for s in in_progress_seasons(engine) if s - 1 in SEASONS]
+    if skipped:
+        print(f"  skipped target season(s) {skipped}: games not Final yet (season in progress)")
 
     df["prior_class_year_code"] = df["prior_class_year"].map(encode_class_year)
     df = add_archetype_columns(df)

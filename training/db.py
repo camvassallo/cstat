@@ -3,7 +3,7 @@
 import os
 
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -51,3 +51,18 @@ def canonical_frame_order(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(
         list(df.columns), kind="stable", na_position="last"
     ).reset_index(drop=True)
+
+
+def in_progress_seasons(engine) -> list[int]:
+    """Seasons with any game not Final: the ones still being played.
+
+    The Layer 1 trainers drop these as target seasons (a few games of CAM is
+    not a target) and print what they dropped via this list, so a season held
+    open by a cancelled game that never turned Final shows up in the log
+    instead of vanishing from the fit. Same rule as `compute::season_in_progress`.
+    """
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT DISTINCT season FROM games WHERE status IS DISTINCT FROM 'Final' ORDER BY 1")
+        ).fetchall()
+    return [int(r[0]) for r in rows]
