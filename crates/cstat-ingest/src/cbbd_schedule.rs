@@ -164,6 +164,8 @@ pub struct Move {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DateFix {
     pub id: Uuid,
+    /// The ESPN event CBBD listed it under, for the ESPN check.
+    pub event: String,
     pub to: NaiveDate,
     /// `label: from -> to`, for the report.
     pub note: String,
@@ -251,6 +253,7 @@ fn date_fix(
     }
     Some(Ok(DateFix {
         id: g.id,
+        event: l.event.clone(),
         to: l.date,
         note: format!("{}: {} -> {}", l.label, g.game_date, l.date),
     }))
@@ -403,6 +406,123 @@ pub fn plan(listings: &[Listing], ours: &[OurGame], today: NaiveDate, complete: 
     p
 }
 
+/// Keep only the changes ESPN agrees with. CBBD's future dates are not always
+/// ESPN's: on 2026-12-01 it still listed four CAA games two days off the dates
+/// ESPN and NatStat both had (UNC Wilmington at Elon on Jan 9, played Jan 11).
+/// So every create, every move of a created game and every NatStat date fix
+/// needs ESPN's own date for the event (`espn`, the event's Eastern date, or
+/// `None` when ESPN could not be read) to equal the date it writes. A change
+/// ESPN does not confirm is dropped and reported; a created game whose move
+/// ESPN does not confirm stays where it is.
+pub fn confirm_with_espn(p: &mut Plan, espn: &HashMap<String, Option<NaiveDate>>) {
+    let verdict = |event: &str, date: NaiveDate| match espn.get(event) {
+        Some(Some(d)) if *d == date => Ok(()),
+        Some(Some(d)) => Err(format!("ESPN has {d}")),
+        _ => Err("ESPN could not confirm it".to_string()),
+    };
+    let mut held = Vec::new();
+    p.creates.retain(|l| match verdict(&l.event, l.date) {
+        Ok(()) => true,
+        Err(why) => {
+            held.push(format!("{}: {why}", l.label));
+            false
+        }
+    });
+    p.held_back.extend(held);
+    let mut refused = Vec::new();
+    p.moves.retain(|m| match verdict(&m.to.event, m.to.date) {
+        Ok(()) => true,
+        Err(why) => {
+            refused.push(format!("{}: created game not moved ({why})", m.to.label));
+            false
+        }
+    });
+    p.date_fixes.retain(|f| match verdict(&f.event, f.to) {
+        Ok(()) => true,
+        Err(why) => {
+            refused.push(format!("{} not applied ({why})", f.note));
+            false
+        }
+    });
+    p.date_disagreements.extend(refused);
+}
+
+/// Every event a change in `p` would write, for [`confirm_with_espn`].
+pub fn events_to_confirm(p: &Plan) -> Vec<String> {
+    let mut out: Vec<String> = p
+        .creates
+        .iter()
+        .map(|l| l.event.clone())
+        .chain(p.moves.iter().map(|m| m.to.event.clone()))
+        .chain(p.date_fixes.iter().map(|f| f.event.clone()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+const ESPN_SUMMARY_URL: &str =
+    "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary";
+
+#[derive(serde::Deserialize)]
+struct EspnSummary {
+    header: EspnHeader,
+}
+#[derive(serde::Deserialize)]
+struct EspnHeader {
+    competitions: Vec<EspnCompetition>,
+}
+#[derive(serde::Deserialize)]
+struct EspnCompetition {
+    date: String,
+}
+
+/// ESPN's Eastern date for each event, `None` where the summary could not be
+/// read. One call per event, ESPN's free public API.
+async fn espn_dates(events: &[String]) -> Result<HashMap<String, Option<NaiveDate>>> {
+    let http = reqwest::Client::builder()
+        .user_agent("cstat/0.1")
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .context("building the ESPN HTTP client")?;
+    let mut out = HashMap::new();
+    for event in events {
+        let fetched = async {
+            http.get(ESPN_SUMMARY_URL)
+                .query(&[("event", event.as_str())])
+                .send()
+                .await?
+                .error_for_status()?
+                .json::<EspnSummary>()
+                .await
+        }
+        .await;
+        let date = match fetched {
+            Ok(s) => s
+                .header
+                .competitions
+                .first()
+                .and_then(|c| espn_date(&c.date)),
+            Err(e) => {
+                warn!(event, error = %e, "cbbd schedule: ESPN summary failed");
+                None
+            }
+        };
+        out.insert(event.clone(), date);
+    }
+    Ok(out)
+}
+
+/// ESPN's `2027-01-11T00:00Z` (UTC, minutes) as an Eastern date.
+fn espn_date(raw: &str) -> Option<NaiveDate> {
+    let utc = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%MZ")
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%SZ"))
+        .ok()?
+        .and_utc();
+    Some(crate::eastern_datetime(utc).date())
+}
+
 /// Whether a created game's stored values differ from CBBD's listing of it.
 fn differs(g: &OurGame, l: &Listing) -> bool {
     (
@@ -439,6 +559,10 @@ pub struct ScheduleReport {
     pub held_back: Vec<String>,
     /// NatStat games moved to CBBD's date (`label: from -> to`).
     pub dates_fixed: Vec<String>,
+    /// Games created (`label`).
+    pub created_games: Vec<String>,
+    /// Events whose ESPN date was read to confirm a change.
+    pub espn_checked: usize,
     pub date_disagreements: Vec<String>,
     pub calls_remaining: Option<i64>,
 }
@@ -479,6 +603,7 @@ impl ScheduleReport {
             let _ = write!(s, "; {n}");
         }
         for (what, list) in [
+            ("created", &self.created_games),
             ("corrected", &self.dates_fixed),
             ("date", &self.date_disagreements),
             ("held", &self.held_back),
@@ -546,7 +671,15 @@ impl ScheduleReport {
             "  excluded games removed: {} ({} kept, they have box rows)",
             self.excluded_removed, self.excluded_held
         );
+        if self.espn_checked > 0 {
+            let _ = writeln!(
+                s,
+                "  {} changes checked against ESPN's date before writing",
+                self.espn_checked
+            );
+        }
         for (title, list) in [
+            ("games created", &self.created_games),
             ("NatStat games moved to CBBD's date", &self.dates_fixed),
             (
                 "NatStat games CBBD lists on another date, not moved",
@@ -569,6 +702,16 @@ impl ScheduleReport {
         }
         s
     }
+}
+
+/// How [`apply`] checks the planned changes against ESPN.
+pub enum Confirm {
+    /// Read each changed event's date from ESPN (the nightly and the CLI).
+    Espn,
+    /// Use these ESPN dates (tests).
+    Trusted(HashMap<String, Option<NaiveDate>>),
+    /// Write the plan unchecked (tests of the writes themselves).
+    Off,
 }
 
 /// Refresh `season`'s schedule from CBBD, from `today` to the season's end.
@@ -659,7 +802,7 @@ pub async fn run(
     listings.retain(|l| !doubled.contains(&l.event));
     report.calls_remaining = client.calls_remaining();
 
-    apply(pool, season, &listings, today, &mut report).await?;
+    apply(pool, season, &listings, today, &mut report, Confirm::Espn).await?;
     info!(?report, "cbbd schedule done");
     Ok(report)
 }
@@ -674,6 +817,7 @@ pub async fn apply(
     listings: &[Listing],
     today: NaiveDate,
     report: &mut ScheduleReport,
+    confirm: Confirm,
 ) -> Result<()> {
     let ours: Vec<OurGame> = sqlx::query_as(
         "SELECT g.id, g.natstat_id, g.game_date, g.home_team_id, g.away_team_id, \
@@ -689,7 +833,17 @@ pub async fn apply(
     .await
     .context("loading the season's games")?;
 
-    let p = plan(listings, &ours, today, report.complete);
+    let mut p = plan(listings, &ours, today, report.complete);
+    match confirm {
+        Confirm::Espn => {
+            let events = events_to_confirm(&p);
+            report.espn_checked = events.len();
+            let dates = espn_dates(&events).await?;
+            confirm_with_espn(&mut p, &dates);
+        }
+        Confirm::Trusted(dates) => confirm_with_espn(&mut p, &dates),
+        Confirm::Off => {}
+    }
     report.listed = p.listed;
     report.matched = p.matched;
     report.matched_by_teams = p.matched_by_teams;
@@ -700,6 +854,7 @@ pub async fn apply(
     report.held_back = p.held_back.clone();
     report.date_disagreements = p.date_disagreements.clone();
     report.dates_fixed = p.date_fixes.iter().map(|f| f.note.clone()).collect();
+    report.created_games = p.creates.iter().map(|l| l.label.clone()).collect();
 
     let dry_run = report.dry_run;
     write(pool, season, &p, dry_run, report).await
@@ -1081,6 +1236,44 @@ mod tests {
         let p = plan(&[], &ours, d(TODAY), true);
         assert!(p.prunes.is_empty());
         assert!(p.prune_note.unwrap().contains("over the cap"));
+    }
+
+    #[test]
+    fn only_changes_espn_confirms_are_kept() {
+        // A NatStat game one day off, a two-day "fix" ESPN contradicts (the
+        // CAA case), and a new game ESPN could not be read for.
+        let mut ok = game(10, "1517000", "2026-12-12", 1, 2);
+        ok.broadcast_event = Some("e1".into());
+        let mut stale = game(11, "1517001", "2026-12-15", 3, 4);
+        stale.broadcast_event = Some("e2".into());
+        let ls = [
+            listing("e1", "2026-12-13", 1, 2),
+            listing("e2", "2026-12-13", 3, 4),
+            listing("e3", "2026-12-20", 5, 6),
+        ];
+        let mut p = plan(&ls, &[ok, stale], d(TODAY), true);
+        assert_eq!(p.date_fixes.len(), 2);
+        assert_eq!(p.creates.len(), 1);
+        assert_eq!(events_to_confirm(&p), vec!["e1", "e2", "e3"]);
+        let espn = HashMap::from([
+            ("e1".to_string(), Some(d("2026-12-13"))),
+            ("e2".to_string(), Some(d("2026-12-15"))),
+            ("e3".to_string(), None),
+        ]);
+        confirm_with_espn(&mut p, &espn);
+        assert_eq!(p.date_fixes.len(), 1);
+        assert_eq!(p.date_fixes[0].id, t(10));
+        assert!(p.date_disagreements[0].contains("ESPN has 2026-12-15"));
+        assert!(p.creates.is_empty());
+        assert!(p.held_back[0].contains("ESPN could not confirm"));
+    }
+
+    #[test]
+    fn espns_utc_kickoff_reads_as_the_eastern_date() {
+        // 7 PM Eastern on Jan 10 is midnight UTC on Jan 11.
+        assert_eq!(espn_date("2027-01-11T00:00Z"), Some(d("2027-01-10")));
+        assert_eq!(espn_date("2027-01-11T17:00Z"), Some(d("2027-01-11")));
+        assert_eq!(espn_date("garbage"), None);
     }
 
     #[test]

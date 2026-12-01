@@ -17,7 +17,7 @@
 //! `pg_temp*` before anything runs. Skips when `DATABASE_URL` is unset.
 
 use chrono::{NaiveDate, NaiveTime};
-use cstat_ingest::cbbd_schedule::{Listing, ScheduleReport, apply};
+use cstat_ingest::cbbd_schedule::{Confirm, Listing, ScheduleReport, apply};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use uuid::Uuid;
@@ -145,7 +145,7 @@ async fn run(pool: &PgPool, listings: &[Listing], dry_run: bool) -> ScheduleRepo
         dry_run,
         ..ScheduleReport::default()
     };
-    apply(pool, SEASON, listings, today(), &mut r)
+    apply(pool, SEASON, listings, today(), &mut r, Confirm::Off)
         .await
         .expect("apply");
     r
