@@ -119,6 +119,15 @@ WITH base AS (
       AND a.cam_gbpm_v3_psos IS NOT NULL
       AND b.cam_gbpm_v3_psos IS NOT NULL
       AND a.season = ANY(%(seasons)s)
+      -- A target season still being played is not a target: its CAM is a
+      -- few games shrunk by GP/(GP+8), and once the in-progress season has
+      -- Torvik rows the 2026 -> 2027 pairs joined the fit and pulled every
+      -- projection toward zero (top-25 served MAE 5.18 -> 5.40). Same rule as
+      -- `compute::season_in_progress`: any game not Final.
+      AND NOT EXISTS (
+          SELECT 1 FROM games g
+           WHERE g.season = b.season AND g.status IS DISTINCT FROM 'Final'
+      )
 )
 SELECT
     base.torvik_pid,

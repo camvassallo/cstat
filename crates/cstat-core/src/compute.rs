@@ -2184,6 +2184,23 @@ pub const CAMPOM_OFFENSE_EXPONENT: f64 = 0.7;
 pub const CAMPOM_DEFENSE_DISCOUNT: f64 = 0.1;
 pub const CAMPOM_USG_REF: f64 = 17.873_577_08;
 pub const CAMPOM_MINUTES_EXPONENT: f64 = 0.5;
+/// Floor on availability (games played / team games) when the minutes factor
+/// undoes the part of Min%'s penalty that comes from missed games:
+/// `mp_factor = (Min% / mean)^0.5 / sqrt(max(avail, floor))`.
+///
+/// Min% is a share of the team's SEASON minutes, so a player who misses games
+/// loses on it for time he was not on the floor, and again on the games-played
+/// shrink (#414). Undoing all of it (floor 0, Min% as if he had played every
+/// game) or switching to MPG for everyone buys more year-over-year accuracy
+/// but loses team attribution; capping the undo at 70% availability keeps it.
+/// Measured over 2015-2026 in
+/// `training/experiments/experiment_cam_injury_minutes_factor.py` (variant
+/// D_0.7): next-season rate wMAE -0.55% (10/10 seasons), prior-roster team
+/// R^2 0.7154 vs 0.7155, consensus All-American NDCG@25 0.720 vs 0.713.
+/// A player who played every game is unchanged. The point-in-time CamPom the
+/// game models read (`pit_campom.rs`) averages minutes over games played, so
+/// it never carried the penalty and does not change.
+pub const CAMPOM_AVAILABILITY_FLOOR: f64 = 0.7;
 pub const CAMPOM_GP_K: f64 = 8.0;
 pub const CAMPOM_SOS_TRANSFER_RATE: f64 = 0.5;
 /// Transfer rate applied to player-level SOS in the parallel `_psos` tier.
@@ -2647,24 +2664,42 @@ pub async fn compute_campom(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
     // adj_gbpm offense component: OGBPM × (USG/USG_REF)^OFFENSE_EXPONENT × ...
     // adj_gbpm defense component: DGBPM × (1 − DEFENSE_DISCOUNT × USG/USG_REF)
     let r1 = sqlx::query(
-        "UPDATE torvik_player_stats SET
+        "WITH team_games AS (
+             -- A team's games, as the most any of its players has played, so
+             -- both sides of `avail` count the games Torvik counts.
+             SELECT team_name, MAX(games_played)::float8 AS games
+               FROM torvik_player_stats
+              WHERE season = $1 AND games_played > 0
+              GROUP BY team_name
+         ),
+         factors AS (
+             -- mp_factor with the missed-games part of Min%'s penalty undone
+             -- down to CAMPOM_AVAILABILITY_FLOOR ($9). A player who played
+             -- every game is untouched.
+             SELECT t.id,
+                    power(t.min_per / $3, $5)
+                      / sqrt(greatest(least(t.games_played / tg.games, 1.0), $9)) AS mpf
+               FROM torvik_player_stats t
+               JOIN team_games tg ON tg.team_name = t.team_name
+              WHERE t.season = $1
+         )
+         UPDATE torvik_player_stats t SET
              min_factor   = power(total_minutes / $2, $5),
-             mp_factor    = power(min_per / $3, $5),
+             mp_factor    = f.mpf,
              gp_weight    = games_played::float8 / (games_played::float8 + $4),
              adj_gbpm     = ogbpm * power(usage_rate / $6, $7)
                           + dgbpm * (1.0 - $8 * usage_rate / $6),
-             cam_o_gbpm   = ogbpm * power(usage_rate / $6, $7)
-                          * power(min_per / $3, $5),
-             cam_d_gbpm   = dgbpm * (1.0 - $8 * usage_rate / $6)
-                          * power(min_per / $3, $5),
+             cam_o_gbpm   = ogbpm * power(usage_rate / $6, $7) * f.mpf,
+             cam_d_gbpm   = dgbpm * (1.0 - $8 * usage_rate / $6) * f.mpf,
              cam_gbpm     = (ogbpm * power(usage_rate / $6, $7)
                            + dgbpm * (1.0 - $8 * usage_rate / $6))
-                          * power(min_per / $3, $5),
+                          * f.mpf,
              min_adj_gbpm = (ogbpm * power(usage_rate / $6, $7)
                            + dgbpm * (1.0 - $8 * usage_rate / $6))
                           * power(total_minutes / $2, $5),
              updated_at   = now()
-         WHERE season = $1
+           FROM factors f
+         WHERE f.id = t.id AND t.season = $1
            AND ogbpm IS NOT NULL AND dgbpm IS NOT NULL
            AND usage_rate IS NOT NULL
            AND min_per IS NOT NULL AND min_per > 0
@@ -2679,6 +2714,7 @@ pub async fn compute_campom(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
     .bind(CAMPOM_USG_REF) // $6
     .bind(CAMPOM_OFFENSE_EXPONENT) // $7
     .bind(CAMPOM_DEFENSE_DISCOUNT) // $8
+    .bind(CAMPOM_AVAILABILITY_FLOOR) // $9
     .execute(pool)
     .await?;
 

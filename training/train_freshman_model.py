@@ -145,6 +145,13 @@ JOIN LATERAL (
     SELECT * FROM torvik_player_stats x
     WHERE x.player_id = r.cstat_player_id
       AND x.season = r.year + 1
+      -- A freshman season still being played is not a target (see the same
+      -- guard in train_trajectory_model.py): a few games of CAM shrunk by
+      -- GP/(GP+8). Any game not Final, as `compute::season_in_progress`.
+      AND NOT EXISTS (
+          SELECT 1 FROM games g
+           WHERE g.season = x.season AND g.status IS DISTINCT FROM 'Final'
+      )
     ORDER BY x.torvik_pid
     LIMIT 1
 ) t ON TRUE

@@ -123,10 +123,13 @@ Directly reflects how much court time the player got per game.
 ### `mp_factor` — share of team minutes
 
 ```
-mp_factor = (Min% / mean_min_per) ^ 0.5
+avail     = games_played / team_games          (team_games = most games any of the team's players played)
+mp_factor = (Min% / mean_min_per) ^ 0.5 / sqrt(max(avail, 0.7))
 ```
 
 The **pace-neutral** version. A player who plays 70% of available minutes gets the same `mp_factor` whether their team plays 65 or 75 possessions per game.
+
+**CAM measures how good a player is when he plays.** Min% is a share of the team's *season* minutes, so a player who misses games loses on it for time he was not on the floor, and loses again on the games-played shrink below. The availability term undoes the first of those, for availability down to 70% (`CAMPOM_AVAILABILITY_FLOOR`), so a player who missed games is rated on his role in the games he played. A player who played every game is untouched; a player out for more than 30% of the season keeps the part of the penalty beyond that, and still carries the GP shrink. Measured over 2015-2026 (`training/experiments/experiment_cam_injury_minutes_factor.py`, variant D_0.7): next-season per-possession value predicted 0.55% better (all ten seasons), consensus All-Americans ranked better (NDCG@25 0.720 vs 0.713, 8 of 12 seasons), next-season team attribution of the prior roster unchanged (R² 0.7154 vs 0.7155). Same-season attribution drops slightly (0.9614 vs 0.9639), which is the point: a player who missed a third of the season did contribute less to it, and CAM no longer says he is worse for it. Switching to MPG for everyone, or for players below a games threshold, bought more year-over-year accuracy but lost team attribution. Retrained through the whole projection tree on 2026-12-01, the served team projection is a tie (walk-forward 5.396 vs 5.400 against a same-data control, paired z −0.85; top 25 z +0.59). The point-in-time CamPom the game models read averages minutes over games played, so it never carried the penalty and is unchanged. Before this, #414 described the double penalty; Marcus Sasser 2022 and Markelle Fultz 2017 (25 of 32 games, 14.5 → 16.2) are the kind of season it moves.
 
 | Min% | `mp_factor` |
 |------|------------|
