@@ -56,7 +56,7 @@ from sklearn.model_selection import KFold
 
 from export_onnx import canonical_opset_order
 from walk_forward import WALK_FROM, loso_on_same_rows, regression_walk_forward
-from db import canonical_frame_order, get_engine
+from db import canonical_frame_order, get_engine, in_progress_seasons
 from provenance import input_provenance
 from recruit_features import RECRUIT_FEATURE_NAMES, derive_recruit_features
 
@@ -199,6 +199,9 @@ def build_dataset() -> pd.DataFrame:
     engine = get_engine()
     df = canonical_frame_order(pd.read_sql(PAIRED_QUERY, engine))
     print(f"Loaded {len(df):,} qualified freshman rows.")
+    skipped = in_progress_seasons(engine)
+    if skipped:
+        print(f"  skipped freshman target season(s) {skipped}: games not Final yet (season in progress)")
 
     df = derive_recruit_features(df, prior_season_col="s_n")
 

@@ -73,7 +73,7 @@ from sklearn.model_selection import KFold
 
 from export_onnx import canonical_opset_order
 from walk_forward import WALK_FROM, loso_on_same_rows, regression_walk_forward
-from db import canonical_frame_order, get_engine
+from db import canonical_frame_order, get_engine, in_progress_seasons
 from provenance import input_provenance
 from recruit_features import RECRUIT_FEATURE_NAMES, derive_recruit_features
 
@@ -415,6 +415,9 @@ def build_dataset() -> pd.DataFrame:
         pd.read_sql(PAIRED_QUERY, engine, params={"seasons": list(SEASONS)})
     )
     print(f"Loaded {len(df):,} paired (season_N → season_N+1) rows.")
+    skipped = [s for s in in_progress_seasons(engine) if s - 1 in SEASONS]
+    if skipped:
+        print(f"  skipped target season(s) {skipped}: games not Final yet (season in progress)")
 
     df["prior_class_year_code"] = df["prior_class_year"].map(encode_class_year)
     df = add_archetype_columns(df)
