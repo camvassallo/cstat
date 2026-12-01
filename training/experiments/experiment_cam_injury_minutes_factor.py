@@ -200,7 +200,13 @@ def awards(df: pd.DataFrame, v: dict[str, np.ndarray]) -> dict:
             if not ideal:
                 continue
             top = sub.nlargest(25, "x")
-            dcg = sum(gains.get((s, k), 0) / np.log2(i + 2) for i, k in enumerate(top.key))
+            # An award counts once: two players sharing a normalised name in
+            # the top 25 would otherwise both collect it.
+            seen, dcg = set(), 0.0
+            for i, k in enumerate(top.key):
+                if k not in seen:
+                    dcg += gains.get((s, k), 0) / np.log2(i + 2)
+                    seen.add(k)
             idcg = sum(g / np.log2(i + 2) for i, g in enumerate(ideal))
             ndcgs[int(s)] = dcg / idcg
         out["variants"][name] = {"ndcg25": float(np.mean(list(ndcgs.values()))), "by_season": ndcgs}
