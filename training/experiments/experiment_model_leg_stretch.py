@@ -46,7 +46,7 @@ not here.
 
 Input is the dump, which needs no model here:
 
-    cargo run --release --bin cstat-ingest -- measure-blend-accuracy --dump legs.csv
+    cargo run --release --bin cstat-ingest -- measure-blend-accuracy --heldout --dump legs.csv
     cd training && ./.venv/bin/python experiments/experiment_model_leg_stretch.py \\
         --legs legs.csv --out eval_history/model_leg_stretch_YYYYMMDD_summary.json
 

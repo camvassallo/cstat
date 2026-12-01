@@ -689,6 +689,13 @@ enum Commands {
         /// CSV, for offline analysis without re-running the model.
         #[arg(long)]
         dump: Option<std::path::PathBuf>,
+
+        /// Score each season the game models trained on with the walk-forward
+        /// bundle that never saw it (`MODEL_DIR/heldout/`, #468) instead of
+        /// the served models. Use it for any fit that will be shipped; the
+        /// first trained-on season has no held-out model and is dropped.
+        #[arg(long)]
+        heldout: bool,
     },
 
     /// Compare CamPom composites in torvik_player_stats against an external reference CSV.
@@ -1871,14 +1878,27 @@ async fn main() -> Result<()> {
             )
             .await?;
         }
-        Commands::MeasureBlendAccuracy { years, dump } => {
+        Commands::MeasureBlendAccuracy {
+            years,
+            dump,
+            heldout,
+        } => {
             let model_dir = cstat_ingest::model_dir_from_env();
             let predictor =
                 cstat_core::inference::Predictor::load(std::path::Path::new(&model_dir))
                     .map_err(|e| anyhow::anyhow!("failed to load models from {model_dir}: {e}"))?;
+            let router = if heldout {
+                Some(
+                    cstat_core::heldout::ModelRouter::load(std::path::Path::new(&model_dir))
+                        .map_err(|e| anyhow::anyhow!("held-out game models: {e}"))?,
+                )
+            } else {
+                None
+            };
             cstat_ingest::measure_blend_accuracy::run(
                 &db.pool,
                 &predictor,
+                router.as_ref(),
                 &years,
                 dump.as_deref(),
             )
