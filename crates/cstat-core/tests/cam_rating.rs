@@ -235,3 +235,50 @@ async fn a_finished_season_has_no_rating_and_a_rating_is_well_formed() {
     .unwrap();
     assert_eq!(off_curve, 0, "the prior weight is off its curve");
 }
+
+/// The implied role is computed in SQL by the CAM rating and in Rust by
+/// `cam_implied_role`, which the unit tests cover. Both come from one set of
+/// constants, and this checks the SQL expression returns the same numbers.
+#[tokio::test]
+#[ignore]
+async fn the_implied_role_sql_matches_the_rust_curve() {
+    use cstat_core::compute::{
+        CAM_IMPLIED_ROLE_FLOOR, CAM_IMPLIED_ROLE_FRESHMAN, CAM_IMPLIED_ROLE_RETURNER,
+        cam_implied_role, cam_implied_role_sql,
+    };
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    let sql = format!(
+        "SELECT ({})::float8 FROM (SELECT $4::float8 AS prior, $5::bool AS freshman,
+                                          $6::float8 AS last_mf) x",
+        cam_implied_role_sql("$1", "$2", "$3")
+    );
+    for prior in [-12.0, -3.5, -0.1, 0.0, 0.4, 4.0, 9.5, 16.0] {
+        for (freshman, last) in [
+            (true, None),
+            (false, None),
+            (false, Some(0.3)),
+            (false, Some(1.4)),
+        ] {
+            let got: Option<f64> = sqlx::query_scalar(&sql)
+                .bind(&CAM_IMPLIED_ROLE_FRESHMAN[..])
+                .bind(&CAM_IMPLIED_ROLE_RETURNER[..])
+                .bind(CAM_IMPLIED_ROLE_FLOOR)
+                .bind(prior)
+                .bind(freshman)
+                .bind(last)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let want = cam_implied_role(prior, freshman, last);
+            match (got, want) {
+                (None, None) => {}
+                (Some(g), Some(w)) => assert!(
+                    (g - w).abs() < 1e-12,
+                    "prior {prior} freshman {freshman} last {last:?}: SQL {g} vs Rust {w}"
+                ),
+                _ => panic!("prior {prior} freshman {freshman} last {last:?}: {got:?} vs {want:?}"),
+            }
+        }
+    }
+}

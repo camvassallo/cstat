@@ -2221,6 +2221,82 @@ pub const CAM_PRIOR_GAMES: f64 = 30.0;
 /// of them and lets a freshman's number follow his games sooner.
 pub const CAM_FRESHMAN_PRIOR_GAMES: f64 = 20.0;
 
+/// Games of evidence the ROLE a projection assumes is worth in
+/// [`compute_cam_rating`], on the same taper: 81% after one game, 42% after
+/// five, 23% after ten, none by a full season.
+///
+/// A projection is a full-season CAM, and CAM scales a player's rate by his
+/// minutes factor, so a projection of 12 is a projection of a starter. How much
+/// a player plays is known within a few games; how well he plays per possession
+/// is not. So the prior is rescaled by `role / implied`, where `implied` is the
+/// minutes factor the projection assumes ([`cam_implied_role`]) and `role` moves
+/// from it to the player's observed MPG factor on this faster curve, while the
+/// rescaled prior keeps blending with the stat on [`CAM_PRIOR_GAMES`] /
+/// [`CAM_FRESHMAN_PRIOR_GAMES`].
+///
+/// Fitted walk-forward, 2021-2026, on remaining games with no minutes floor
+/// (`training/experiments/experiment_cam_role_aware_prior.py`, variant
+/// `served_role_closed`): K = 3-8 in every fold, 5 in the last three for both
+/// freshmen and returners. Pooled MAE 2.543 -> 2.536 (z -15.7), better in all
+/// six seasons and at every checkpoint, most in the first five games. Freshmen
+/// projected 4+ who play well under the implied role: 4.01 -> 3.64.
+///
+/// MPG rather than Min%, on both sides: Min% falls when a player misses games,
+/// which would cut his prior again for time he was not on the floor (#414).
+///
+/// One known gap between the fit and serving: the replay normalises a player's
+/// minutes by the whole season's mean minutes share, while the served
+/// `min_factor` divides by the mean MPG of the season so far. The two differ a
+/// little in the first weeks, so the implied-role coefficients below are
+/// applied on a slightly different scale from the one they were fitted on.
+pub const CAM_ROLE_PRIOR_GAMES: f64 = 5.0;
+
+/// The minutes factor a projection implies, `a + b·max(prior, 0) + c·max(−prior, 0)`
+/// (+ `d·last season's MPG factor` for a returner). Linear in the prior's two
+/// halves because CAM scales with minutes either way: a strongly negative
+/// projection is also a regular's. Least squares on every season 2016-2026 of
+/// the experiment above (`closed_coef_all_seasons`).
+pub const CAM_IMPLIED_ROLE_FRESHMAN: [f64; 3] = [0.9071, 0.0350, 0.0544];
+/// Returner half of [`CAM_IMPLIED_ROLE_FRESHMAN`]: `[a, b, c, d]`. A returner with
+/// no row last season (the replay had none) gets no role term.
+pub const CAM_IMPLIED_ROLE_RETURNER: [f64; 4] = [0.5767, 0.0058, -0.0080, 0.5351];
+/// Floor on the implied minutes factor, so the rescale never divides by ~0.
+pub const CAM_IMPLIED_ROLE_FLOOR: f64 = 0.3;
+
+/// The same curve as SQL, for [`compute_cam_rating`]: an expression over the
+/// columns `prior`, `freshman` and `last_mf`, reading the coefficient arrays
+/// from the given placeholders. NULL for a returner with no last-season factor.
+/// One source for the query and for the test that pins it to
+/// [`cam_implied_role`] (`tests/cam_rating.rs`).
+pub fn cam_implied_role_sql(freshman_coef: &str, returner_coef: &str, floor: &str) -> String {
+    let (f, r) = (freshman_coef, returner_coef);
+    format!(
+        "CASE WHEN freshman
+              THEN greatest({f}[1] + {f}[2] * greatest(prior, 0.0)
+                            + {f}[3] * greatest(-prior, 0.0), {floor})
+              WHEN last_mf IS NULL THEN NULL
+              ELSE greatest({r}[1] + {r}[2] * greatest(prior, 0.0)
+                            + {r}[3] * greatest(-prior, 0.0)
+                            + {r}[4] * last_mf, {floor})
+         END"
+    )
+}
+
+/// [`CAM_IMPLIED_ROLE_FRESHMAN`] / [`CAM_IMPLIED_ROLE_RETURNER`] evaluated, or
+/// `None` for a returner with no last-season factor. The SQL twin is
+/// [`cam_implied_role_sql`]; a DB test checks they agree.
+pub fn cam_implied_role(prior: f64, freshman: bool, last_min_factor: Option<f64>) -> Option<f64> {
+    let (pos, neg) = (prior.max(0.0), (-prior).max(0.0));
+    let raw = if freshman {
+        let [a, b, c] = CAM_IMPLIED_ROLE_FRESHMAN;
+        a + b * pos + c * neg
+    } else {
+        let [a, b, c, d] = CAM_IMPLIED_ROLE_RETURNER;
+        a + b * pos + c * neg + d * last_min_factor?
+    };
+    Some(raw.max(CAM_IMPLIED_ROLE_FLOOR))
+}
+
 /// The CAM shown while a season is played: the stat blended with the player's
 /// preseason projection by games played, as the team ratings blend theirs.
 ///
@@ -2245,6 +2321,10 @@ pub const CAM_FRESHMAN_PRIOR_GAMES: f64 = 20.0;
 ///
 /// The O and D halves split the projection around the player's last-season
 /// profile, as the team ratings split theirs (#451), or evenly with no history.
+///
+/// The projection is first rescaled to the role the player is actually
+/// playing ([`CAM_ROLE_PRIOR_GAMES`]): a projected starter who comes off the
+/// bench keeps the projection's per-possession value, not its minutes.
 async fn compute_cam_rating(pool: &PgPool, season: i32) -> Result<u64, sqlx::Error> {
     if !season_in_progress(pool, season).await? {
         return Ok(0);
@@ -2254,9 +2334,9 @@ async fn compute_cam_rating(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
     let end_weight = CAM_PRIOR_GAMES / (CAM_PRIOR_GAMES + FULL_SEASON_GAMES);
     let freshman_end_weight =
         CAM_FRESHMAN_PRIOR_GAMES / (CAM_FRESHMAN_PRIOR_GAMES + FULL_SEASON_GAMES);
+    let role_end_weight = CAM_ROLE_PRIOR_GAMES / (CAM_ROLE_PRIOR_GAMES + FULL_SEASON_GAMES);
 
-    let rated = sqlx::query(
-        "WITH projected AS (
+    let sql = "WITH projected AS (
              -- A row with no band is a passthrough, not model output (see
              -- `trajectory::fetch_player_season_projection`), so it is no prior.
              -- A roster row is keyed by the player's base-season id, and a
@@ -2299,6 +2379,14 @@ async fn compute_cam_rating(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
               WHERE season = $1 - 1
                 AND abs(cam_o_gbpm_v3_psos) <= 30 AND abs(cam_d_gbpm_v3_psos) <= 30
          ),
+         last_role AS (
+             -- Last season's MPG factor, from the player's main row, for the
+             -- role a returner's projection implies.
+             SELECT DISTINCT ON (torvik_pid) torvik_pid, min_factor AS last_mf
+               FROM torvik_player_stats
+              WHERE season = $1 - 1 AND torvik_pid IS NOT NULL AND min_factor IS NOT NULL
+              ORDER BY torvik_pid, total_minutes DESC NULLS LAST
+         ),
          opponents AS (
              SELECT pgs.player_id,
                     SUM(COALESCE(tss.blended_adj_efficiency_margin,
@@ -2322,19 +2410,40 @@ async fn compute_cam_rating(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
                     CASE WHEN pr.freshman
                          THEN (($9 / ($9 + t.games_played)) - $10) / (1.0 - $10)
                          ELSE (($4 / ($4 + t.games_played)) - $5) / (1.0 - $5)
-                    END AS w
+                    END AS w,
+                    pr.freshman, lr.last_mf,
+                    t.min_factor AS mf,
+                    greatest(0.0, (($13 / ($13 + t.games_played)) - $14) / (1.0 - $14)) AS v
                FROM torvik_player_stats t
                JOIN priors pr ON pr.torvik_pid = t.torvik_pid
                JOIN opponents op ON op.player_id = t.player_id
                LEFT JOIN last_season l ON l.torvik_pid = t.torvik_pid
+               LEFT JOIN last_role lr ON lr.torvik_pid = t.torvik_pid
               WHERE t.season = $1 AND t.adj_gbpm IS NOT NULL AND t.mp_factor IS NOT NULL
          ),
+         roled AS (
+             -- The projection at the role he is playing: its minutes factor
+             -- moves from the implied one to his observed MPG factor on the
+             -- CAM_ROLE_PRIOR_GAMES taper ($13, $14), its rate stays. No
+             -- implied role or no observed factor leaves the prior as it is.
+             SELECT *, CASE WHEN implied IS NULL OR mf IS NULL THEN 1.0
+                            ELSE (v * implied + (1.0 - v) * mf) / implied
+                       END AS role_ratio
+               FROM (
+                   -- The role the projection implies (cam_implied_role), NULL
+                   -- for a returner with no factor last season.
+                   SELECT *, __IMPLIED_ROLE__ AS implied FROM weighted
+               ) x
+         ),
          parts AS (
-             SELECT torvik_pid, prior, w, mp_factor, adj_gbpm, last_o, last_d,
+             -- The last-season O-D gap is scaled with the prior, so a rescaled
+             -- bench player's halves keep the shape they had before rescaling.
+             SELECT torvik_pid, prior * role_ratio AS prior, w, mp_factor, adj_gbpm,
+                    last_o * role_ratio AS last_o, last_d * role_ratio AS last_d,
                     ($2 * (w * blended_sos + (1.0 - w) * raw_sos)) AS sos_adj,
                     ogbpm * power(usage_rate / $6, $7) AS adj_o,
                     dgbpm * (1.0 - $8 * usage_rate / $6) AS adj_d
-               FROM weighted
+               FROM roled
               WHERE w > 0
          ),
          shares AS (
@@ -2354,20 +2463,26 @@ async fn compute_cam_rating(pool: &PgPool, season: i32) -> Result<u64, sqlx::Err
                           + (1.0 - s.w) * (s.adj_d + s.sos_adj * (1.0 - s.o_share))
                                         * s.mp_factor * $3
            FROM shares s
-          WHERE t.season = $1 AND t.torvik_pid = s.torvik_pid",
-    )
-    .bind(season) // $1
-    .bind(CAMPOM_PLAYER_SOS_TRANSFER_RATE) // $2
-    .bind(full_season_weight) // $3
-    .bind(CAM_PRIOR_GAMES) // $4
-    .bind(end_weight) // $5
-    .bind(CAMPOM_USG_REF) // $6
-    .bind(CAMPOM_OFFENSE_EXPONENT) // $7
-    .bind(CAMPOM_DEFENSE_DISCOUNT) // $8
-    .bind(CAM_FRESHMAN_PRIOR_GAMES) // $9
-    .bind(freshman_end_weight) // $10
-    .execute(pool)
-    .await?;
+          WHERE t.season = $1 AND t.torvik_pid = s.torvik_pid"
+        .replace("__IMPLIED_ROLE__", &cam_implied_role_sql("$11", "$12", "$15"));
+    let rated = sqlx::query(&sql)
+        .bind(season) // $1
+        .bind(CAMPOM_PLAYER_SOS_TRANSFER_RATE) // $2
+        .bind(full_season_weight) // $3
+        .bind(CAM_PRIOR_GAMES) // $4
+        .bind(end_weight) // $5
+        .bind(CAMPOM_USG_REF) // $6
+        .bind(CAMPOM_OFFENSE_EXPONENT) // $7
+        .bind(CAMPOM_DEFENSE_DISCOUNT) // $8
+        .bind(CAM_FRESHMAN_PRIOR_GAMES) // $9
+        .bind(freshman_end_weight) // $10
+        .bind(&CAM_IMPLIED_ROLE_FRESHMAN[..]) // $11
+        .bind(&CAM_IMPLIED_ROLE_RETURNER[..]) // $12
+        .bind(CAM_ROLE_PRIOR_GAMES) // $13
+        .bind(role_end_weight) // $14
+        .bind(CAM_IMPLIED_ROLE_FLOOR) // $15
+        .execute(pool)
+        .await?;
     Ok(rated.rows_affected())
 }
 
@@ -5209,6 +5324,34 @@ impl std::fmt::Display for ComputeReport {
 }
 
 #[cfg(test)]
+mod implied_role_tests {
+    use super::*;
+
+    #[test]
+    fn a_big_projection_of_either_sign_implies_a_regular() {
+        let zero = cam_implied_role(0.0, true, None).unwrap();
+        assert!(cam_implied_role(12.0, true, None).unwrap() > zero + 0.3);
+        assert!(cam_implied_role(-4.0, true, None).unwrap() > zero + 0.1);
+    }
+
+    #[test]
+    fn a_returner_reads_his_own_minutes_and_needs_them() {
+        assert_eq!(cam_implied_role(8.0, false, None), None);
+        let bench = cam_implied_role(8.0, false, Some(0.7)).unwrap();
+        let starter = cam_implied_role(8.0, false, Some(1.3)).unwrap();
+        assert!(starter - bench > 0.3, "{bench} vs {starter}");
+    }
+
+    #[test]
+    fn the_implied_role_is_floored() {
+        assert_eq!(
+            cam_implied_role(0.0, false, Some(-5.0)),
+            Some(CAM_IMPLIED_ROLE_FLOOR)
+        );
+    }
+}
+
+#[cfg(test)]
 mod prior_taper_tests {
     use super::*;
 
@@ -5219,6 +5362,7 @@ mod prior_taper_tests {
             FALLBACK_PRIOR_GAMES,
             CAM_PRIOR_GAMES,
             CAM_FRESHMAN_PRIOR_GAMES,
+            CAM_ROLE_PRIOR_GAMES,
         ] {
             assert!((tapered_prior_weight(k, 0.0) - 1.0).abs() < 1e-12);
             assert_eq!(tapered_prior_weight(k, FULL_SEASON_GAMES), 0.0);
