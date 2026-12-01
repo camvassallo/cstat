@@ -582,6 +582,23 @@ enum Commands {
         year: Option<i32>,
     },
 
+    /// Refresh the season's unplayed games from CollegeBasketballData (#521):
+    /// create a scheduled game on no game of ours when nothing of ours may
+    /// already be it, move or prune the games this created when CBBD moves or
+    /// drops them, report NatStat games CBBD lists on another date, and remove
+    /// excluded games. Never edits a NatStat game. About one `/games` call per
+    /// month of schedule left, cached for six hours. The nightly runs it.
+    CbbdSchedule {
+        #[arg(short, long)]
+        year: Option<i32>,
+        /// First Eastern day to read. Defaults to today.
+        #[arg(long)]
+        from: Option<chrono::NaiveDate>,
+        /// Report what would be written, and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+
     /// Fill the box scores NatStat is missing from the CBBD shadow tables, and
     /// finish games NatStat left at an in-progress status, over an Eastern
     /// date range (docs/natstat_migration_plan.md §4.5 steps 3 and 5). Reads
@@ -1697,6 +1714,19 @@ async fn main() -> Result<()> {
                  {} matched a player another row already holds (left alone)",
                 r.unlinked, r.linked, r.held_elsewhere
             );
+        }
+        Commands::CbbdSchedule {
+            year,
+            from,
+            dry_run,
+        } => {
+            let season = year.unwrap_or_else(cstat_ingest::current_natstat_season);
+            let client = cstat_ingest::cbbd::CbbdClient::from_env(db.pool.clone())
+                .ok_or_else(|| anyhow::anyhow!("CBBD_API_KEY is not set"))?;
+            let from = from.unwrap_or_else(cstat_ingest::today_eastern);
+            let report =
+                cstat_ingest::cbbd_schedule::run(&db.pool, &client, season, from, dry_run).await?;
+            print!("{}", report.summary());
         }
         Commands::GapFill { from, to, dry_run } => {
             let to = to.unwrap_or(from);

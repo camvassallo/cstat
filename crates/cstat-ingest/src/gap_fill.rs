@@ -1087,6 +1087,9 @@ async fn creatable_games(
     .fetch_all(pool)
     .await
     .context("loading CBBD finals on no game of ours")?;
+    // An event on the exclusion list is never created, by either source.
+    let mut cands = cands;
+    cands.retain(|c| !cstat_core::excluded_games::is_excluded_espn(&c.espn_event_id));
     report.cbbd_unmatched = cands.len();
     if cands.is_empty() {
         return Ok(Vec::new());

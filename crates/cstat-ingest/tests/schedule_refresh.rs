@@ -55,6 +55,7 @@ const GAMES_DDL: &str = "
         away_half2 integer,
         venue_location text,
         tip_time time,
+        espn_id text,
         updated_at timestamp NOT NULL DEFAULT now()
     )";
 
@@ -457,6 +458,22 @@ async fn the_prune_deletes_only_unplayed_future_games_without_dependents() {
         assert!(exists(&pool, kept).await, "{kept} must survive the prune");
     }
     assert!(r.prune_note.unwrap().contains("kept 1"));
+}
+
+#[tokio::test]
+async fn the_prune_leaves_a_game_cbbd_created_to_the_cbbd_refresh() {
+    let Some(pool) = isolated_pool().await else {
+        return;
+    };
+    // CBBD created this game (#521); NatStat's feed has never listed it, so
+    // its absence there says nothing. NatStat adopts it if it ever lists the
+    // game, and the CBBD schedule refresh prunes it if CBBD drops it.
+    insert_game(&pool, "espn:401999999", d(12, 1), None).await;
+    insert_game(&pool, "gone", d(12, 2), None).await;
+    let r = apply(&pool, &[scheduled("listed", d(12, 5))], true).await;
+    assert_eq!(r.pruned, 1);
+    assert!(exists(&pool, "espn:401999999").await);
+    assert!(!exists(&pool, "gone").await);
 }
 
 #[tokio::test]
