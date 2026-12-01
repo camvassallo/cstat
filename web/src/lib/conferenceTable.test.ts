@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConferenceRanking, ConferenceStandingsRow } from '../api/client';
-import { nextSort, sortRankings, sortStandings } from './conferenceTable';
+import { nextSort, recordOrder, sortRankings, sortStandings } from './conferenceTable';
 
 const team = (team_name: string, over: Partial<ConferenceStandingsRow>) =>
   ({
@@ -124,5 +124,24 @@ describe('sortRankings', () => {
       label,
     );
     expect(forecast.map((r) => r.conference)).toEqual(['First', 'Second']);
+  });
+});
+
+describe('recordOrder', () => {
+  // Ascending; the Team Rankings grid negates it on its best-first click.
+  const rec = (s: string) => {
+    const [wins, losses] = s.split('-').map(Number);
+    return { wins, losses };
+  };
+  const best = (xs: string[]) =>
+    xs.map(rec).sort((a, b) => -recordOrder(a, b)).map((r) => `${r.wins}-${r.losses}`);
+
+  it('orders by win rate, not by the text', () => {
+    expect(best(['9-30', '28-7', '3-1', '10-10'])).toEqual(['28-7', '3-1', '10-10', '9-30']);
+  });
+
+  it('breaks rate ties on more wins, then fewer losses', () => {
+    expect(best(['1-0', '2-0', '1-1', '2-2'])).toEqual(['2-0', '1-0', '2-2', '1-1']);
+    expect(best(['0-1', '0-2', '0-0'])).toEqual(['0-0', '0-1', '0-2']);
   });
 });

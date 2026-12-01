@@ -843,9 +843,15 @@ function RosterTable({ roster }: { roster: RosterEntry[] }) {
     setSort((s) =>
       s.key === key
         ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
-        : // First click = best-first: ascending for name and for RAPM-D
-          // (points allowed, lower is better), descending otherwise.
-          { key, dir: key === 'name' || key === 'rapm_d' ? 'asc' : 'desc' },
+        : // First click = best-first: ascending for name, RAPM-D (points
+          // allowed) and turnovers (lower is better), descending otherwise.
+          {
+            key,
+            dir:
+              key === 'name' || key === 'rapm_d' || key === 'topg' || key === 'tov_pct'
+                ? 'asc'
+                : 'desc',
+          },
     );
   };
 

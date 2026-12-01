@@ -1,4 +1,14 @@
+import type { SortDirection } from 'ag-grid-community';
+
 export type SortDir = 'asc' | 'desc';
+
+// First click is best-first everywhere. AG Grid's own default opens a column
+// ascending, which reads worst-to-best for almost every stat, so each grid's
+// defaultColDef sets HIGH_FIRST and a column where the best value is the
+// smallest (a rank, a name, AdjD, turnovers, opponents' shooting) opts into
+// LOW_FIRST.
+export const HIGH_FIRST: SortDirection[] = ['desc', 'asc', null];
+export const LOW_FIRST: SortDirection[] = ['asc', 'desc', null];
 
 // AG Grid numeric comparator pinning null/blank cells to the BOTTOM in both
 // sort directions (below the negative values). AG Grid negates comparator
