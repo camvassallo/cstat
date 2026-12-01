@@ -2065,6 +2065,12 @@ impl<'a> SeasonIngester<'a> {
             }
         }
 
+        // NatStat-vs-CBBD parity over the last few days, stored for the
+        // migration's acceptance window (docs/natstat_migration_plan.md §5).
+        // After the gap-fill, whose rows it leaves out of the comparison.
+        // Local tables only, bounded, and never degrades the run.
+        let parity_line = crate::source_parity::nightly_step(self.pool, &ledger).await;
+
         // --- 8. compute (load-bearing — recomputes every derived metric) ---
         if run_compute {
             let t0 = Utc::now();
@@ -2923,7 +2929,7 @@ impl<'a> SeasonIngester<'a> {
         };
         let stat_block = format!(
             "{window_line}\n\
-             *Box scores:*  {games} games · {pp} player perfs · {tp} team perfs{cbbd_line}\n\
+             *Box scores:*  {games} games · {pp} player perfs · {tp} team perfs{cbbd_line}{parity}\n\
              *Feeds:*  {elo} ELO · {fc} forecasts\n\
              {torvik_line}\n\
              *PBP/lineups:*  {pbp} play rows · {lu} lineup games\n\
@@ -2937,6 +2943,10 @@ impl<'a> SeasonIngester<'a> {
             fc = report.ingest.game_forecasts,
             pbp = report.pbp_rows,
             lu = report.lineups_fetched,
+            parity = parity_line
+                .as_deref()
+                .map(|l| format!("\n{l}"))
+                .unwrap_or_default(),
             // `None` covers both the skipped (`--no-compute`) and failed cases;
             // a failure additionally lands in the issue list, so the summary
             // never reports a stale projection table as if it were fresh.
@@ -3769,6 +3779,9 @@ pub async fn gap_fill_step(
                     Some(&r.notes()),
                 )
                 .await;
+            if r.players_created > 0 {
+                torvik_relink_step(pool, ledger).await;
+            }
             Some(r)
         }
         Err(e) => {
@@ -3778,6 +3791,41 @@ pub async fn gap_fill_step(
                 .record("gap_fill", StepStatus::Failed, None, t0, Some(&msg))
                 .await;
             None
+        }
+    }
+}
+
+/// Link the current season's stored Torvik rows that have no player yet
+/// (`cstat-ingest torvik-relink`), after a gap-fill that created players: the
+/// night's Torvik step ran before they existed, and a created transfer's
+/// Torvik row is what links his earlier seasons (`torvik_pid`). Best-effort,
+/// never served-critical; the next night's Torvik step would make the same
+/// links.
+pub async fn torvik_relink_step(pool: &PgPool, ledger: &RunLedger<'_>) {
+    let t0 = Utc::now();
+    let season = crate::current_natstat_season();
+    match crate::ingest::torvik::relink_stored_rows(pool, season).await {
+        Ok(r) => {
+            ledger
+                .record_with_notes(
+                    "torvik_relink",
+                    StepStatus::Ok,
+                    Some(r.linked as i64),
+                    t0,
+                    None,
+                    Some(&format!(
+                        "{} unlinked rows, {} linked, {} matched a player already held",
+                        r.unlinked, r.linked, r.held_elsewhere
+                    )),
+                )
+                .await;
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            warn!(error = %msg, "Torvik relink failed; continuing");
+            ledger
+                .record("torvik_relink", StepStatus::Failed, None, t0, Some(&msg))
+                .await;
         }
     }
 }
@@ -3925,7 +3973,7 @@ pub async fn broadcasts_window_step(
         return;
     }
     let result = match crate::broadcasts::BroadcastClient::new() {
-        Ok(client) => crate::broadcasts::run(pool, &client, from, to).await,
+        Ok(client) => crate::broadcasts::run(pool, &client, from, to, false).await,
         Err(e) => Err(e),
     };
     match result {

@@ -485,6 +485,11 @@ enum Commands {
         /// Last Eastern day, inclusive. Defaults to `from` plus two weeks.
         #[arg(long)]
         to: Option<chrono::NaiveDate>,
+        /// Match, and work out which games would be taken off an ESPN event
+        /// that is not theirs (with the CBBD box rows, plays, scores and ESPN
+        /// lines that came through it), then roll it all back and print it.
+        #[arg(long)]
+        dry_run: bool,
     },
 
     /// Copy CollegeBasketballData's games, box scores and play coverage for an
@@ -527,17 +532,27 @@ enum Commands {
     },
 
     /// Compare the NatStat-fed tables with the CBBD shadow tables, game by game,
-    /// over an Eastern date range. Read-only; makes no API call.
+    /// over an Eastern date range. Makes no API call; read-only unless
+    /// `--record`. `--summary-days N` prints the stored record the nightly's
+    /// `source_parity` step keeps instead (docs/natstat_migration_plan.md §5).
     SourceParity {
-        /// First Eastern day (YYYY-MM-DD).
-        #[arg(long)]
-        from: chrono::NaiveDate,
+        /// First Eastern day (YYYY-MM-DD). Required unless `--summary-days`.
+        #[arg(long, required_unless_present = "summary_days")]
+        from: Option<chrono::NaiveDate>,
         /// Last Eastern day, inclusive. Defaults to `from`.
         #[arg(long)]
         to: Option<chrono::NaiveDate>,
         /// Also write one CSV row per game to this path.
         #[arg(long)]
         csv: Option<std::path::PathBuf>,
+        /// Store the result per day in `source_parity_days` /
+        /// `source_parity_games`, as the nightly does (a backfill).
+        #[arg(long)]
+        record: bool,
+        /// Print the stored per-day record over the last N stored days, its
+        /// totals and every stored disagreement, and compare nothing.
+        #[arg(long, conflicts_with_all = ["from", "to", "csv", "record"])]
+        summary_days: Option<i64>,
     },
 
     /// Write ESPN ids onto `games`, `players` and `teams` for the games of an
@@ -554,6 +569,17 @@ enum Commands {
         /// Last Eastern day, inclusive. Defaults to `from`.
         #[arg(long)]
         to: Option<chrono::NaiveDate>,
+    },
+
+    /// Link the season's stored Torvik rows that have no player yet, with the
+    /// Torvik ingest's own linker and no fetch: a player the CBBD gap-fill
+    /// created after the night's Torvik step gets his Torvik row, and with it
+    /// the `torvik_pid` that links his earlier seasons. Never changes a stored
+    /// link. The nightly runs it after the gap-fill when it creates players.
+    TorvikRelink {
+        /// Season (defaults to the current one).
+        #[arg(long)]
+        year: Option<i32>,
     },
 
     /// Fill the box scores NatStat is missing from the CBBD shadow tables, and
@@ -1571,15 +1597,25 @@ async fn main() -> Result<()> {
             .await?;
         }
 
-        Commands::Broadcasts { from, to } => {
+        Commands::Broadcasts { from, to, dry_run } => {
             let from = from.unwrap_or_else(cstat_ingest::today_eastern);
             let to = to.unwrap_or(
                 from + chrono::Duration::days(cstat_ingest::broadcasts::NIGHTLY_WINDOW_DAYS),
             );
             let client = cstat_ingest::broadcasts::BroadcastClient::new()?;
-            let report = cstat_ingest::broadcasts::run(&db.pool, &client, from, to).await?;
+            let report =
+                cstat_ingest::broadcasts::run(&db.pool, &client, from, to, dry_run).await?;
             println!("broadcasts {from}..{to}: {}", report.summary());
-            println!("  {} rows written", report.written);
+            println!(
+                "  {} rows {}",
+                report.written,
+                if dry_run {
+                    "would be written"
+                } else {
+                    "written"
+                }
+            );
+            print!("{}", report.details());
         }
         Commands::CbbdShadow { from, to, no_plays } => {
             let to = to.unwrap_or(from);
@@ -1615,20 +1651,52 @@ async fn main() -> Result<()> {
                 cstat_ingest::cbbd_plays::run(&db.pool, client.as_ref(), from, to, &opts).await?;
             print!("{}", r.summary());
         }
-        Commands::SourceParity { from, to, csv } => {
-            let to = to.unwrap_or(from);
-            let report = cstat_ingest::source_parity::run(&db.pool, from, to).await?;
-            print!("{}", report.summary());
-            if let Some(path) = csv {
-                std::fs::write(&path, report.csv())?;
-                println!("\nwrote {} rows to {}", report.games.len(), path.display());
+        Commands::SourceParity {
+            from,
+            to,
+            csv,
+            record,
+            summary_days,
+        } => match (summary_days, from) {
+            (Some(days), _) => {
+                print!(
+                    "{}",
+                    cstat_ingest::source_parity::trend(&db.pool, days).await?
+                );
             }
-        }
+            (None, None) => anyhow::bail!("--from is required without --summary-days"),
+            (None, Some(from)) => {
+                let to = to.unwrap_or(from);
+                let report = cstat_ingest::source_parity::run(&db.pool, from, to).await?;
+                print!("{}", report.summary());
+                if let Some(path) = csv {
+                    std::fs::write(&path, report.csv())?;
+                    println!("\nwrote {} rows to {}", report.games.len(), path.display());
+                }
+                if record {
+                    let n = cstat_ingest::source_parity::record(&db.pool, &report, None).await?;
+                    println!(
+                        "\nrecorded {} days and {n} disagreeing games to source_parity_days \
+                         and source_parity_games",
+                        report.days().len()
+                    );
+                }
+            }
+        },
         Commands::MapEspnIds { from, to } => {
             let to = to.unwrap_or(from);
             let client = cstat_ingest::cbbd::CbbdClient::from_env(db.pool.clone());
             let report = cstat_ingest::espn_ids::run(&db.pool, client.as_ref(), from, to).await?;
             print!("{}", report.summary());
+        }
+        Commands::TorvikRelink { year } => {
+            let season = year.unwrap_or_else(cstat_ingest::current_natstat_season);
+            let r = cstat_ingest::ingest::torvik::relink_stored_rows(&db.pool, season).await?;
+            println!(
+                "torvik relink {season}: {} stored rows had no player; {} linked, \
+                 {} matched a player another row already holds (left alone)",
+                r.unlinked, r.linked, r.held_elsewhere
+            );
         }
         Commands::GapFill { from, to, dry_run } => {
             let to = to.unwrap_or(from);
