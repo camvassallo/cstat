@@ -4,7 +4,7 @@ import type { ColDef } from 'ag-grid-community';
 import { fetchTransfers, type TransferRow } from '../api/client';
 import { gridTheme } from '../theme';
 import { camTier, camTierColor, camHalfColor } from './cam';
-import { agNullsBottom } from './tableSort';
+import { agNullsBottom, HIGH_FIRST, LOW_FIRST } from './tableSort';
 import { classColor, CLASS_ORDER } from './archetypeColors';
 import ArchetypeFilter from './ArchetypeFilter';
 import { useArchetypeFilter } from './useArchetypeFilter';
@@ -97,6 +97,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
   return [
     {
       headerName: 'Rank',
+      sortingOrder: LOW_FIRST,
       field: 'rank_cstat',
       width: 56,
       pinned: 'left',
@@ -112,6 +113,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
     },
     {
       headerName: 'Player',
+      sortingOrder: LOW_FIRST,
       field: 'name',
       width: isMobile ? 128 : 148,
       pinned: 'left',
@@ -171,6 +173,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
     },
     {
       headerName: 'Previous',
+      sortingOrder: LOW_FIRST,
       field: 'previous_team',
       ...flexCol(2, 150),
       cellRenderer: (p: { data?: RankedTransfer }) =>
@@ -188,6 +191,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
     },
     {
       headerName: 'Next',
+      sortingOrder: LOW_FIRST,
       field: 'next_team',
       ...flexCol(2, 150),
       cellRenderer: (p: { data?: RankedTransfer }) =>
@@ -210,7 +214,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
       ...flexCol(1, 130),
       sort: 'desc',
       // First click sorts best-first, matching the CAM-family columns.
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       headerTooltip:
         "Projected next-season CAM — the headline number for this page. Source-season CAM shows as a small grey lead-in on the left when available, so you can read the delta directly (12.5 → 11.2). Trajectory model is destination-agnostic (no team feature), so the projection assumes a role similar to source team. Sort default is by projection desc. Tied/null projections fall back to source-season CAM for tiebreak.",
       comparator: (a, b, nodeA, nodeB, isDescending) => {
@@ -299,7 +303,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
       ...flexCol(1, 70),
       headerTooltip:
         "Source-season CAM offensive half (O + D = CAM). Hidden where the decomposition is numerically unstable (±30 sanity envelope).",
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomHalfCell('o'),
     } as ColDef<RankedTransfer>,
@@ -309,12 +313,13 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedTransfer>[]
       ...flexCol(1, 70),
       headerTooltip:
         "Source-season CAM defensive half — positive is GOOD (defensive value added; O + D = CAM). Hidden where the decomposition is numerically unstable.",
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomHalfCell('d'),
     } as ColDef<RankedTransfer>,
     {
       headerName: 'Scout',
+      sortingOrder: LOW_FIRST,
       field: 'rank_247',
       ...flexCol(1, 70),
       headerTooltip: 'Scouting-consensus portal rank (— for unranked entries)',
@@ -641,6 +646,7 @@ export default function TransferPortal({ year }: Props) {
           rowData={filtered ?? []}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
           }}

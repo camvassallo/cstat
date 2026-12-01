@@ -608,7 +608,8 @@ function GameLogTable({
     setSort((s) =>
       s.key === key
         ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
-        : { key, dir: key === 'opponent_name' ? 'asc' : 'desc' },
+        : // First click = best-first: opponent A→Z and fewest turnovers.
+          { key, dir: key === 'opponent_name' || key === 'turnovers' ? 'asc' : 'desc' },
     );
   };
 
