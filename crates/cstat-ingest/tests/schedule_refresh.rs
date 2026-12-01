@@ -55,6 +55,8 @@ const GAMES_DDL: &str = "
         away_half2 integer,
         venue_location text,
         tip_time time,
+        espn_id text,
+        date_source text,
         updated_at timestamp NOT NULL DEFAULT now()
     )";
 
@@ -457,6 +459,61 @@ async fn the_prune_deletes_only_unplayed_future_games_without_dependents() {
         assert!(exists(&pool, kept).await, "{kept} must survive the prune");
     }
     assert!(r.prune_note.unwrap().contains("kept 1"));
+}
+
+#[tokio::test]
+async fn a_date_the_cbbd_refresh_corrected_is_kept() {
+    let Some(pool) = isolated_pool().await else {
+        return;
+    };
+    // The CBBD refresh moved this game to ESPN's date (#521); NatStat's feed
+    // still lists the old one and must not move it back.
+    insert_game(&pool, "fixed", d(12, 8), None).await;
+    sqlx::query("UPDATE games SET date_source = 'cbbd' WHERE natstat_id = 'fixed'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    insert_game(&pool, "plain", d(12, 8), None).await;
+    let r = apply(
+        &pool,
+        &[scheduled("fixed", d(12, 7)), scheduled("plain", d(12, 9))],
+        true,
+    )
+    .await;
+    let date = |id: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, NaiveDate>("SELECT game_date FROM games WHERE natstat_id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(date("fixed").await, d(12, 8));
+    assert_eq!(
+        date("plain").await,
+        d(12, 9),
+        "an unmarked game still follows the feed"
+    );
+    // The corrected game still takes the feed's other fields (its teams here).
+    assert_eq!(r.updated, 2);
+}
+
+#[tokio::test]
+async fn the_prune_leaves_a_game_cbbd_created_to_the_cbbd_refresh() {
+    let Some(pool) = isolated_pool().await else {
+        return;
+    };
+    // CBBD created this game (#521); NatStat's feed has never listed it, so
+    // its absence there says nothing. NatStat adopts it if it ever lists the
+    // game, and the CBBD schedule refresh prunes it if CBBD drops it.
+    insert_game(&pool, "espn:401999999", d(12, 1), None).await;
+    insert_game(&pool, "gone", d(12, 2), None).await;
+    let r = apply(&pool, &[scheduled("listed", d(12, 5))], true).await;
+    assert_eq!(r.pruned, 1);
+    assert!(exists(&pool, "espn:401999999").await);
+    assert!(!exists(&pool, "gone").await);
 }
 
 #[tokio::test]

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
+import { HIGH_FIRST, LOW_FIRST } from '../components/tableSort';
 import { fetchProjections, type ProjectedTeam } from '../api/client';
 import { gridTheme } from '../theme';
 import { SeasonLink } from '../components/SeasonLink';
@@ -170,7 +171,7 @@ function buildColumns(
         side === 'o'
           ? 'Projected offensive efficiency (points scored per 100 possessions, ~105 scale; higher is better). The offensive half of the net projection — AdjEM = AdjO − AdjD. Descriptive, not a coach grade.'
           : 'Projected defensive efficiency (points allowed per 100 possessions, ~105 scale; LOWER is better). The defensive half of the net projection — AdjEM = AdjO − AdjD. Descriptive, not a coach grade.',
-      sortingOrder: side === 'o' ? ['desc', 'asc', null] : ['asc', 'desc', null],
+      sortingOrder: side === 'o' ? HIGH_FIRST : LOW_FIRST,
       valueGetter: (p) => (p.data as ProjectedTeam | undefined)?.[field] ?? null,
       comparator: nullsLast,
       // Value with a small "#rank" subscript colored by field-wide rank
@@ -282,6 +283,7 @@ function buildColumns(
     // realignment diff) and sets `prev_conference` only on the teams that
     // actually moved, so this cell just renders what it's given.
     headerName: 'Conf',
+    sortingOrder: LOW_FIRST,
     colId: 'conference',
     // 126 rather than the ~100 the label alone needs: the second line has to
     // fit "\u2190 Mountain West", the longest thing this cell ever renders.
@@ -342,6 +344,7 @@ function buildColumns(
     },
     {
       headerName: 'Team',
+      sortingOrder: LOW_FIRST,
       field: 'team_name',
       ...flexCol(2, 130),
       pinned: 'left',
@@ -869,6 +872,7 @@ export function ProjectionView({
           rowHeight={48}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
           }}

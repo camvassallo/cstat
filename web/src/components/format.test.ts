@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heightString } from './format';
+import { classYearLabel, classYearRank, heightString } from './format';
 
 describe('heightString', () => {
   it('formats whole inches as feet and inches', () => {
@@ -29,5 +29,26 @@ describe('heightString', () => {
     // because the floor and the round disagree about which foot 71.6 is in.
     expect(heightString(71.6)).toBe("6'0\"");
     expect(heightString(71.4)).toBe("5'11\"");
+  });
+});
+
+describe('classYearLabel / classYearRank', () => {
+  it('normalizes feed spellings', () => {
+    expect(classYearLabel('Fr')).toBe('Fr');
+    expect(classYearLabel('FR')).toBe('Fr');
+    expect(classYearLabel('Sophomore')).toBe('So');
+    expect(classYearLabel('R-Jr')).toBe('RS Jr');
+    expect(classYearLabel('Graduate')).toBe('Gr');
+    expect(classYearLabel('')).toBeNull();
+    expect(classYearLabel(null)).toBeNull();
+    expect(classYearLabel('--')).toBeNull();
+    expect(classYearLabel('Walk-on')).toBe('Walk-on');
+  });
+  it('orders by year, not alphabetically', () => {
+    const order = ['Sr', 'Jr', 'Fr', 'So', 'RS Fr'].sort(
+      (a, b) => (classYearRank(a) ?? 0) - (classYearRank(b) ?? 0),
+    );
+    expect(order).toEqual(['Fr', 'RS Fr', 'So', 'Jr', 'Sr']);
+    expect(classYearRank('Walk-on')).toBeNull();
   });
 });

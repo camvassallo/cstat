@@ -10,7 +10,7 @@ import {
 import { gridTheme } from '../theme';
 import { camTier, camTierColor, camTitle } from './cam';
 import { classColor } from './archetypeColors';
-import { agNullsBottom } from './tableSort';
+import { agNullsBottom, HIGH_FIRST, LOW_FIRST } from './tableSort';
 import { TableToolbar, TableSearchInput } from './TableToolbar';
 import { seasonHref } from './season';
 import ModeToggle from './ModeToggle';
@@ -89,6 +89,7 @@ function buildColumns(
     {
       field: 'name',
       headerName: 'Player',
+      sortingOrder: LOW_FIRST,
       width: isDesktop ? 220 : 132,
       pinned: 'left',
       wrapText: !isDesktop,
@@ -111,6 +112,7 @@ function buildColumns(
     {
       field: 'team_name',
       headerName: 'Team',
+      sortingOrder: LOW_FIRST,
       width: 140,
       wrapText: true,
       cellRenderer: (p: { value: string | null; data?: ProjectedPlayer }) => {
@@ -133,6 +135,7 @@ function buildColumns(
     {
       field: 'source',
       headerName: 'Type',
+      sortingOrder: LOW_FIRST,
       width: 74,
       headerTooltip:
         'Ret = returning · Tfr = incoming transfer · Fr = incoming freshman · ? = status unresolved (ceiling only)',
@@ -152,6 +155,7 @@ function buildColumns(
     {
       field: 'class_year',
       headerName: 'Cl',
+      sortingOrder: LOW_FIRST,
       width: 64,
       valueFormatter: (p) => p.value ?? '—',
     },
@@ -179,7 +183,7 @@ function buildColumns(
       headerTooltip: 'Projected CAM (model mean) for the upcoming season.',
       width: 130,
       sort: 'desc',
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomCellRenderer,
     },
@@ -188,7 +192,7 @@ function buildColumns(
       headerName: 'Floor',
       headerTooltip: 'Low end of the projection band (10th percentile).',
       width: 78,
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       valueFormatter: (p) => fmtBand(p.value),
       cellStyle: { color: 'rgb(148 163 184)' },
@@ -198,7 +202,7 @@ function buildColumns(
       headerName: 'Ceil',
       headerTooltip: 'High end of the projection band (90th percentile).',
       width: 78,
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       valueFormatter: (p) => fmtBand(p.value),
       cellStyle: { color: 'rgb(148 163 184)' },
@@ -208,7 +212,7 @@ function buildColumns(
       headerName: 'Scout Rk',
       headerTooltip: 'Scouting-consensus national rank (recruits only).',
       width: 84,
-      sortingOrder: ['asc', 'desc', null],
+      sortingOrder: LOW_FIRST,
       comparator: agNullsBottom,
       valueFormatter: (p) => (p.value != null ? `#${p.value}` : '—'),
       cellStyle: { color: 'rgb(148 163 184)' },
@@ -345,6 +349,7 @@ export default function ProjectedPlayers({ year }: { year: number }) {
             quickFilterText={searchInput}
             defaultColDef={{
               sortable: true,
+              sortingOrder: HIGH_FIRST,
               resizable: true,
               suppressMovable: true,
               wrapHeaderText: true,

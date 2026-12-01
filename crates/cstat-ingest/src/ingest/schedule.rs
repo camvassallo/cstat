@@ -20,7 +20,8 @@ use crate::NatStatClient;
 use crate::client::NatStatError;
 use crate::extract_results;
 use chrono::NaiveDate;
-use cstat_core::excluded_games::excluded_game_ids;
+use cstat_core::excluded_games::{excluded_espn_ids, excluded_game_ids};
+use cstat_core::source_ids::CBBD_CREATED_PREFIX;
 use sqlx::PgPool;
 use std::collections::HashMap;
 use tracing::{info, warn};
@@ -144,6 +145,9 @@ pub async fn fetch_season(
 ///   no venue or status cannot blank one. That includes `tip_time`: a changed
 ///   time overwrites the stored one, but a game the feed reverts to "time not
 ///   set" keeps the last time it published rather than going back to TBA.
+/// - A date the CBBD schedule refresh corrected (`games.date_source`,
+///   migration 081: NatStat listed the game a day or so off ESPN's date) is
+///   kept; re-applying the feed's would move the game back every night.
 /// - `is_neutral_site` is promote-only and `is_conference` fills only when
 ///   unknown: `compute_all` derives both, and resetting them would rewrite
 ///   thousands of rows a night for compute to flip back.
@@ -176,7 +180,7 @@ pub async fn apply_season_schedule(
 
     let mut tx = pool.begin().await?;
 
-    remove_excluded(&mut tx, &mut out).await?;
+    (out.excluded, out.excluded_held) = remove_excluded(&mut tx).await?;
 
     // Every id the feed listed, for the prune: a game held back below is
     // still in the feed.
@@ -224,7 +228,8 @@ pub async fn apply_season_schedule(
                        attendance, status, home_half1, home_half2, away_half1, away_half2,
                        venue_location, tip_time)
              ON CONFLICT (natstat_id) DO UPDATE SET
-                 game_date = EXCLUDED.game_date,
+                 game_date = CASE WHEN g.date_source IS NULL THEN EXCLUDED.game_date
+                                  ELSE g.game_date END,
                  home_team_id = COALESCE(EXCLUDED.home_team_id, g.home_team_id),
                  away_team_id = COALESCE(EXCLUDED.away_team_id, g.away_team_id),
                  home_score = COALESCE(EXCLUDED.home_score, g.home_score),
@@ -246,7 +251,8 @@ pub async fn apply_season_schedule(
                  updated_at = now()
              WHERE g.season = EXCLUDED.season
                AND g.home_score IS NULL AND g.away_score IS NULL
-               AND (EXCLUDED.game_date,
+               AND (CASE WHEN g.date_source IS NULL THEN EXCLUDED.game_date
+                         ELSE g.game_date END,
                     COALESCE(EXCLUDED.home_team_id, g.home_team_id),
                     COALESCE(EXCLUDED.away_team_id, g.away_team_id),
                     COALESCE(EXCLUDED.home_score, g.home_score),
@@ -334,30 +340,35 @@ pub async fn apply_season_schedule(
     Ok(out)
 }
 
-/// Delete stored games on the exclusion list (`data/excluded_games.json`).
+/// Delete stored games on the exclusion list (`data/excluded_games.json`),
+/// matched on the NatStat id or the ESPN event id.
 ///
 /// The prune cannot do this: it only touches future games, and a listed game
 /// has usually already passed. It runs whether or not the fetch was complete,
-/// because the list does not depend on the feed.
+/// because the list does not depend on the feed. NatStat's refresh and the
+/// CBBD one (`cbbd_schedule`) both run it, so an exclusion lands on the first
+/// nightly after its deploy even with NatStat down.
 ///
 /// A forecast describes a game that is being removed, so it goes too. Box-score
 /// rows mean the game was played, which contradicts the list, so that game is
-/// kept and reported rather than deleted along with its data.
-async fn remove_excluded(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    out: &mut ScheduleRefresh,
-) -> Result<(), sqlx::Error> {
+/// kept and reported rather than deleted along with its data. Returns the
+/// games deleted and the listed games kept.
+pub(crate) async fn remove_excluded(
+    conn: &mut sqlx::PgConnection,
+) -> Result<(u64, u64), sqlx::Error> {
     let ids = excluded_game_ids();
+    let espn = excluded_espn_ids();
     let played = PRUNE_BLOCKERS
         .iter()
         .filter(|t| **t != "game_forecasts")
         .map(|t| format!("EXISTS (SELECT 1 FROM {t} x WHERE x.game_id = g.id)"))
         .collect::<Vec<_>>()
         .join(" OR ");
+    let listed = "(g.natstat_id = ANY($1) OR g.espn_id = ANY($2))";
 
-    out.excluded = sqlx::query_scalar::<_, i64>(&format!(
+    let removed = sqlx::query_scalar::<_, i64>(&format!(
         "WITH doomed AS (
-             SELECT g.id FROM games g WHERE g.natstat_id = ANY($1) AND NOT ({played})
+             SELECT g.id FROM games g WHERE {listed} AND NOT ({played})
          ),
          s AS (DELETE FROM schedules WHERE game_id IN (SELECT id FROM doomed)),
          f AS (DELETE FROM game_forecasts WHERE game_id IN (SELECT id FROM doomed)),
@@ -365,21 +376,19 @@ async fn remove_excluded(
          SELECT count(*) FROM d"
     ))
     .bind(&ids)
-    .fetch_one(&mut **tx)
+    .bind(&espn)
+    .fetch_one(&mut *conn)
     .await? as u64;
 
-    out.excluded_held =
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM games WHERE natstat_id = ANY($1)")
-            .bind(&ids)
-            .fetch_one(&mut **tx)
-            .await? as u64;
-    if out.excluded_held > 0 {
-        warn!(
-            held = out.excluded_held,
-            "excluded games have box-score rows and were kept"
-        );
+    let held = sqlx::query_scalar::<_, i64>(&format!("SELECT count(*) FROM games g WHERE {listed}"))
+        .bind(&ids)
+        .bind(&espn)
+        .fetch_one(&mut *conn)
+        .await? as u64;
+    if held > 0 {
+        warn!(held, "excluded games have box-score rows and were kept");
     }
-    Ok(())
+    Ok((removed, held))
 }
 
 /// Why the prune must not run at all, if it must not.
@@ -407,11 +416,17 @@ async fn prune_vanished(
         .map(|t| format!("EXISTS (SELECT 1 FROM {t} x WHERE x.game_id = g.id)"))
         .collect::<Vec<_>>()
         .join(" OR ");
-    // Candidates: unplayed, future, and gone from a complete fetch.
-    let candidates = "SELECT g.id FROM games g
-                       WHERE g.season = $1 AND g.game_date > $2
-                         AND g.home_score IS NULL AND g.away_score IS NULL
-                         AND NOT (g.natstat_id = ANY($3))";
+    // Candidates: unplayed, future, and gone from a complete fetch. A game a
+    // CBBD step created (`espn:` placeholder id) was never in NatStat's feed,
+    // so its absence says nothing: NatStat adopts it if it lists the game, and
+    // the CBBD schedule refresh prunes it when CBBD drops it.
+    let candidates = format!(
+        "SELECT g.id FROM games g
+          WHERE g.season = $1 AND g.game_date > $2
+            AND g.home_score IS NULL AND g.away_score IS NULL
+            AND NOT (g.natstat_id = ANY($3))
+            AND NOT starts_with(coalesce(g.natstat_id, ''), '{CBBD_CREATED_PREFIX}')"
+    );
 
     let (total, held): (i64, i64) = sqlx::query_as(&format!(
         "SELECT count(*), count(*) FILTER (WHERE {blocked})

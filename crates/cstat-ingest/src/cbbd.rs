@@ -279,6 +279,12 @@ pub struct Game {
     pub away_points: Option<i32>,
     pub away_team_elo_start: Option<i32>,
     pub away_team_elo_end: Option<i32>,
+    /// The tip time is not set yet; `start_date` then carries a placeholder
+    /// time (read by the schedule refresh, `cbbd_schedule`).
+    #[serde(default)]
+    pub start_time_tbd: Option<bool>,
+    #[serde(default)]
+    pub venue: Option<String>,
 }
 
 /// One row of `/teams`. `sourceId` is ESPN's team id, the only place CBBD
