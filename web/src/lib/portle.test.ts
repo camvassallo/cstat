@@ -10,6 +10,7 @@ import {
   poolHasSeedKeys,
   practiceAnswerByNonce,
   recordResult,
+  searchGuessPool,
   EMPTY_STATS,
 } from './portle';
 
@@ -383,5 +384,40 @@ describe('recordResult', () => {
     expect(s.maxStreak).toBe(2);
     expect(s.played).toBe(3);
     expect(s.wins).toBe(2);
+  });
+});
+
+describe('searchGuessPool', () => {
+  const pool = [
+    player({ player_id: 'a', name: 'Cooper Flagg', team_name: 'Duke' }),
+    player({ player_id: 'b', name: 'Tyrese Proctor', team_name: 'Duke' }),
+    player({ player_id: 'c', name: 'RJ Davis', team_name: 'North Carolina' }),
+    player({ player_id: 'd', name: 'Zuby Ejiofor', team_name: "St. John's" }),
+    player({ player_id: 'e', name: 'Duke Miles', team_name: 'Vanderbilt' }),
+    player({ player_id: 'f', name: 'José Pérez', team_name: 'Unknown U' }),
+  ];
+  const ids = (rows: PlayerRow[]) => rows.map((r) => r.player_id);
+
+  it('matches player names', () => {
+    expect(ids(searchGuessPool(pool, 'flagg'))).toEqual(['a']);
+  });
+
+  it('matches a whole roster by team name', () => {
+    expect(ids(searchGuessPool(pool, 'north car'))).toEqual(['c']);
+  });
+
+  it('lists name matches ahead of team matches, then alphabetically', () => {
+    // "Duke Miles" matches by name; the two Duke players by team.
+    expect(ids(searchGuessPool(pool, 'duke'))).toEqual(['e', 'a', 'b']);
+  });
+
+  it('ignores case, accents and punctuation', () => {
+    expect(ids(searchGuessPool(pool, 'st johns'))).toEqual(['d']);
+    expect(ids(searchGuessPool(pool, 'jose perez'))).toEqual(['f']);
+  });
+
+  it('needs two characters and honors the limit', () => {
+    expect(searchGuessPool(pool, 'd')).toEqual([]);
+    expect(searchGuessPool(pool, 'du', 2)).toHaveLength(2);
   });
 });

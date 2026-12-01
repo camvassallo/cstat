@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Radar,
@@ -34,6 +34,7 @@ import {
   type GameStatus,
   type MbStats,
   type SavedGame,
+  searchGuessPool,
 } from '../lib/portle';
 
 const CONFIG_KEY = 'mb:config';
@@ -358,6 +359,10 @@ function MysteryGame({
   const [answerDetail, setAnswerDetail] = useState<AnswerDetail | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // The guess box searches the loaded season pool (any player, not just the
+  // mode's answer set) by player name or team name.
+  const searchGuesses = useCallback((term: string) => searchGuessPool(pool, term), [pool]);
+
   const persist = (rows: PlayerRow[], st: GameStatus, hints: Set<string>) => {
     if (!isDaily) return;
     saveJson<SavedGame>(stateKey, {
@@ -535,8 +540,9 @@ function MysteryGame({
             season={season}
             onPick={handleGuess}
             existingIds={guessedRows.map((g) => g.player_id)}
-            placeholder="Guess a player by name…"
+            placeholder="Guess a player by name or team…"
             hideStats
+            searchLocal={searchGuesses}
           />
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-500">
