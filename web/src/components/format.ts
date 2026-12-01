@@ -48,3 +48,42 @@ export function heightString(inches: number | null | undefined): string | null {
   const total = Math.round(inches);
   return `${Math.floor(total / 12)}'${total % 12}"`;
 }
+
+// Class-year order for sorting and the short label shown in tables. The
+// feeds disagree on spelling ("Fr", "FR", "Freshman", "R-Fr", "RS Sr",
+// "Graduate"), so parse loosely and keep the raw string when nothing matches.
+const CLASS_YEARS: { re: RegExp; label: string; rank: number }[] = [
+  { re: /^fr|^freshman/, label: 'Fr', rank: 1 },
+  { re: /^so|^sophomore/, label: 'So', rank: 2 },
+  { re: /^jr|^junior/, label: 'Jr', rank: 3 },
+  { re: /^sr|^senior/, label: 'Sr', rank: 4 },
+  { re: /^gr|^grad|^5th|^fifth/, label: 'Gr', rank: 5 },
+];
+
+function parseClassYear(raw: string | null | undefined) {
+  if (!raw) return null;
+  const s = raw.trim().toLowerCase();
+  // Placeholders like "--" carry no class.
+  if (!/[a-z]/.test(s)) return null;
+  const redshirt = /^(r-|rs[\s-]?|redshirt\s+)/.test(s);
+  const base = s.replace(/^(r-|rs[\s-]?|redshirt\s+)/, '');
+  const hit = CLASS_YEARS.find((c) => c.re.test(base));
+  return { raw: raw.trim(), hit, redshirt };
+}
+
+/// Short class label (`Fr`, `So`, `Jr`, `Sr`, `Gr`, `RS Fr`), the raw value
+/// when it doesn't parse, or null when missing.
+export function classYearLabel(raw: string | null | undefined): string | null {
+  const p = parseClassYear(raw);
+  if (!p) return null;
+  if (!p.hit) return p.raw;
+  return p.redshirt ? `RS ${p.hit.label}` : p.hit.label;
+}
+
+/// Sort rank: Fr < RS Fr < So < … < Gr; unparseable or missing is null so it
+/// sinks with the other blanks.
+export function classYearRank(raw: string | null | undefined): number | null {
+  const p = parseClassYear(raw);
+  if (!p?.hit) return null;
+  return p.hit.rank + (p.redshirt ? 0.5 : 0);
+}
