@@ -423,3 +423,48 @@ export function recordResult(
     dist: dist,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Guess search
+// ---------------------------------------------------------------------------
+
+/** Most rows the guess box lists. Above the shared picker's 12 so a team
+ *  search shows a whole qualified roster, which runs past 12 at some programs. */
+export const GUESS_SEARCH_LIMIT = 20;
+
+/** Lowercased, accent-free, punctuation-free text, so "St. John's" matches
+ *  "st johns" and "Señor" matches "senor". */
+function foldSearchText(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Search the loaded season pool for the guess box, by player name OR team
+ *  name. Player-name matches list before team matches, each by CAM, highest
+ *  first (the order the API search used), then name. Terms under two
+ *  characters return nothing, as the shared picker does. */
+export function searchGuessPool(
+  pool: PlayerRow[],
+  term: string,
+  limit = GUESS_SEARCH_LIMIT,
+): PlayerRow[] {
+  const q = foldSearchText(term);
+  if (q.length < 2) return [];
+  const ranked: { p: PlayerRow; rank: number }[] = [];
+  for (const p of pool) {
+    const name = foldSearchText(p.name);
+    const team = p.team_name ? foldSearchText(p.team_name) : '';
+    if (name.includes(q)) ranked.push({ p, rank: 0 });
+    else if (team.includes(q)) ranked.push({ p, rank: 1 });
+  }
+  const cam = (p: PlayerRow) => p.campom ?? -Infinity;
+  ranked.sort(
+    (a, b) => a.rank - b.rank || cam(b.p) - cam(a.p) || a.p.name.localeCompare(b.p.name),
+  );
+  return ranked.slice(0, limit).map((r) => r.p);
+}
