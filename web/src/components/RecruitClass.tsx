@@ -3,7 +3,7 @@ import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
 import { fetchRecruits, type RecruitRow } from '../api/client';
 import { camTier, camTierColor } from './cam';
-import { agNullsBottom } from './tableSort';
+import { agNullsBottom, HIGH_FIRST, LOW_FIRST } from './tableSort';
 import { gridTheme } from '../theme';
 import { SeasonLink } from './SeasonLink';
 import { useIsMobile } from './useIsMobile';
@@ -77,6 +77,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedRecruit>[] 
   return [
     {
       headerName: 'Rank',
+      sortingOrder: LOW_FIRST,
       field: 'campom_rank',
       // minWidth (not width) so the grid's `fitCellContents` autoSize
       // strategy can grow this column when the header demands more —
@@ -94,6 +95,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedRecruit>[] 
     },
     {
       headerName: 'Player',
+      sortingOrder: LOW_FIRST,
       field: 'name',
       width: isMobile ? 128 : 148,
       pinned: 'left',
@@ -122,6 +124,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedRecruit>[] 
     },
     {
       headerName: 'Pos',
+      sortingOrder: LOW_FIRST,
       field: 'position',
       ...flexCol(1, 70),
       cellRenderer: (p: { value: string | null }) =>
@@ -147,6 +150,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedRecruit>[] 
     },
     {
       headerName: 'Committed To',
+      sortingOrder: LOW_FIRST,
       field: 'committed_school',
       ...flexCol(2, 180),
       cellRenderer: (p: { data?: RecruitRow }) =>
@@ -190,6 +194,7 @@ function buildColumns(isMobile: boolean, year: number): ColDef<RankedRecruit>[] 
     },
     {
       headerName: 'Scout',
+      sortingOrder: LOW_FIRST,
       field: 'composite_rank',
       ...flexCol(1, 70),
       headerTooltip: 'Scouting-consensus national rank within the recruiting class. — for unranked recruits.',
@@ -391,6 +396,7 @@ export default function RecruitClass({ year }: Props) {
           rowData={filtered ?? []}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
           }}

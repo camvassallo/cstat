@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
+import { HIGH_FIRST, LOW_FIRST } from './tableSort';
 import { fetchDraft, type DraftProspect } from '../api/client';
 import { gridTheme } from '../theme';
 import { camTier, camTierColor, camHalfColor } from './cam';
@@ -63,6 +64,7 @@ function buildColumns(isMobile: boolean): ColDef<RankedProspect>[] {
   return [
     {
       headerName: '#',
+      sortingOrder: LOW_FIRST,
       field: 'draft_rank',
       // Wide enough for a 2-digit pick plus the always-visible sort arrow so
       // "60" doesn't truncate.
@@ -82,6 +84,7 @@ function buildColumns(isMobile: boolean): ColDef<RankedProspect>[] {
     },
     {
       headerName: 'Player',
+      sortingOrder: LOW_FIRST,
       field: 'name',
       width: isMobile ? 126 : 148,
       pinned: 'left',
@@ -107,6 +110,7 @@ function buildColumns(isMobile: boolean): ColDef<RankedProspect>[] {
     },
     {
       headerName: 'Team',
+      sortingOrder: LOW_FIRST,
       field: 'current_team',
       ...flexCol(2, 140),
       cellRenderer: (p: { data?: RankedProspect }) => {
@@ -348,6 +352,7 @@ export default function DraftBoard({
           rowData={filtered}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
           }}

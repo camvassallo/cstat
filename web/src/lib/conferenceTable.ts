@@ -68,6 +68,16 @@ function compareRecords(
   );
 }
 
+/** The same record order, ascending, as an AG Grid comparator body (the grid
+ *  negates it for a descending sort). Used by the Team Rankings Record column
+ *  so it orders records exactly as the conference standings do. */
+export function recordOrder(
+  a: { wins: number; losses: number },
+  b: { wins: number; losses: number },
+): number {
+  return compareRecords(a, b, 'asc');
+}
+
 /** An expected record reads as a rate, never as raw wins: the schedule is
  *  published in pieces, so raw expected wins ranks teams by how many of their
  *  games are listed. Same reason the API orders the projected table this way. */
