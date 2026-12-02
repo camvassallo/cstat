@@ -26,6 +26,7 @@ import {
   camTierColor,
 } from '../components/cam';
 import { bandBarClass } from '../components/scale';
+import { fracPct } from '../components/format';
 import { RAPM_DISPLAY_FLOOR } from '../components/onoff';
 import { conferenceLabel } from '../lib/conferences';
 import { compareValues, type SortDir } from '../components/tableSort';
@@ -432,7 +433,7 @@ export default function PlayerDetail() {
             <PercentileBar label="STL%" value={stats.stl_pct != null ? `${fmt(stats.stl_pct)}%` : '—'} pctile={percentiles?.stl_pct_pct ?? null} />
             <PercentileBar label="BLK%" value={stats.blk_pct != null ? `${fmt(stats.blk_pct)}%` : '—'} pctile={percentiles?.blk_pct_pct ?? null} />
             <div className="border-t border-gray-700 my-2" />
-            <PercentileBar label="FT Rate" value={stats.ft_rate != null ? fmt(stats.ft_rate, 2) : '—'} pctile={percentiles?.ft_rate_pct ?? null} />
+            <PercentileBar label="FT Rate" value={fracPct(stats.ft_rate)} pctile={percentiles?.ft_rate_pct ?? null} />
             {torvik?.personal_foul_rate != null && (
               <PercentileBar label="FC/40" value={fmt(torvik.personal_foul_rate)} pctile={torvik.fc_rate_pct} />
             )}

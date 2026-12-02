@@ -285,7 +285,7 @@ function buildColumns(
       headerName: 'FTR',
       ...flexCol(85),
       cellRenderer: (p: { data: TeamRanking }) =>
-        p.data && <RankedCell value={p.data.ft_rate} rank={p.data.ft_rate_rank} format={(v) => fmt(v, 2)} totalTeams={totalTeams} />,
+        p.data && <RankedCell value={p.data.ft_rate} rank={p.data.ft_rate_rank} format={pct} totalTeams={totalTeams} />,
     },
   ];
 
@@ -324,7 +324,7 @@ function buildColumns(
       ...flexCol(90),
       headerTooltip: 'Opponent FT Rate — defense avoids fouling; lower = better',
       cellRenderer: (p: { data: TeamRanking }) =>
-        p.data && <RankedCell value={p.data.opp_ft_rate} rank={p.data.opp_ft_rate_rank} format={(v) => fmt(v, 2)} totalTeams={totalTeams} />,
+        p.data && <RankedCell value={p.data.opp_ft_rate} rank={p.data.opp_ft_rate_rank} format={pct} totalTeams={totalTeams} />,
     },
   ];
 

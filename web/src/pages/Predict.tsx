@@ -1417,7 +1417,9 @@ function PossessionPanel({
   defLeagueAvg: PossessionLeagueAvg;
 }) {
   const fmtPct = (v: number) => `${(v * 100).toFixed(1)}%`;
-  const fmtRatio = (v: number) => v.toFixed(3);
+  // FT Rate is FTA/FGA, a ratio rather than a share: ×100 like the rest of
+  // the site, but without a % sign.
+  const fmtRatio = (v: number) => (v * 100).toFixed(1);
   const fmtEff = (v: number) => v.toFixed(1);
 
   const rows: PossessionRowSpec[] = [
