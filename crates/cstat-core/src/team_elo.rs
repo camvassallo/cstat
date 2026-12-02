@@ -37,7 +37,7 @@
 
 use chrono::NaiveDate;
 use sqlx::{PgPool, QueryBuilder};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use tracing::info;
 use uuid::Uuid;
 
@@ -225,14 +225,16 @@ pub struct TeamEloReport {
     pub rows: usize,
     pub written: usize,
     pub deleted: usize,
+    /// `team_season_stats` rows whose `elo_rating` changed.
+    pub season_ratings: u64,
 }
 
 impl std::fmt::Display for TeamEloReport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "in-house Elo: {} games, {} team-game rows, {} written, {} deleted",
-            self.games, self.rows, self.written, self.deleted
+            "in-house Elo: {} games, {} team-game rows, {} written, {} deleted, {} season ratings",
+            self.games, self.rows, self.written, self.deleted, self.season_ratings
         )
     }
 }
@@ -311,6 +313,7 @@ pub async fn refresh_team_elo(pool: &PgPool) -> Result<TeamEloReport, sqlx::Erro
         );
         qb.build().execute(&mut *tx).await?;
     }
+    let season_ratings = write_season_ratings(&mut tx, &rows).await?;
     tx.commit().await?;
 
     let report = TeamEloReport {
@@ -318,9 +321,124 @@ pub async fn refresh_team_elo(pool: &PgPool) -> Result<TeamEloReport, sqlx::Erro
         rows: rows.len(),
         written: changed.len(),
         deleted: gone_games.len(),
+        season_ratings,
     };
     info!("{report}");
     Ok(report)
+}
+
+/// Each team's rating after its last game of each season it played, by
+/// cross-season key. `rows` are in game order, so the last write wins.
+fn season_end_ratings(rows: &[EloRow]) -> HashMap<&str, BTreeMap<i32, f64>> {
+    let mut out: HashMap<&str, BTreeMap<i32, f64>> = HashMap::new();
+    for r in rows {
+        out.entry(r.team_key.as_str())
+            .or_default()
+            .insert(r.season, r.elo_after);
+    }
+    out
+}
+
+/// A team's rating as `season` stands: after its last game of that season,
+/// or, before its first, its last earlier rating carried over. A team with no
+/// game yet is a new team at [`ELO_INIT`], as the sequential update has it.
+fn rating_for(by_key: &HashMap<&str, BTreeMap<i32, f64>>, key: &str, season: i32) -> f64 {
+    by_key
+        .get(key)
+        .and_then(|seasons| seasons.range(..=season).next_back())
+        .map_or(ELO_INIT, |(&s, &after)| rating_entering(after, s, season))
+}
+
+/// `team_season_stats.elo_rating` / `elo_rank` from the in-house rating, every
+/// season. This is the number the live (upcoming-game) feature path and the
+/// rankings read: for the season being played it is each team's rating going
+/// into its next game, for a finished one its final rating. Only changed rows
+/// are written.
+async fn write_season_ratings(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    rows: &[EloRow],
+) -> Result<u64, sqlx::Error> {
+    let by_key = season_end_ratings(rows);
+    let teams: Vec<(Uuid, i32, String)> = sqlx::query_as(
+        "SELECT tss.team_id, tss.season, t.natstat_id
+           FROM team_season_stats tss JOIN teams t ON t.id = tss.team_id",
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    let ids: Vec<Uuid> = teams.iter().map(|t| t.0).collect();
+    let seasons: Vec<i32> = teams.iter().map(|t| t.1).collect();
+    let ratings: Vec<f64> = teams
+        .iter()
+        .map(|(_, season, key)| rating_for(&by_key, key, *season))
+        .collect();
+    let rated = sqlx::query(
+        "UPDATE team_season_stats tss
+            SET elo_rating = u.rating, updated_at = now()
+           FROM UNNEST($1::uuid[], $2::int[], $3::float8[]) AS u(team_id, season, rating)
+          WHERE tss.team_id = u.team_id AND tss.season = u.season
+            AND tss.elo_rating IS DISTINCT FROM u.rating",
+    )
+    .bind(&ids)
+    .bind(&seasons)
+    .bind(&ratings)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    sqlx::query(
+        "WITH ranked AS (
+             SELECT team_id, season,
+                    DENSE_RANK() OVER (PARTITION BY season ORDER BY elo_rating DESC)::int AS rk
+               FROM team_season_stats
+              WHERE elo_rating IS NOT NULL
+         )
+         UPDATE team_season_stats tss
+            SET elo_rank = ranked.rk, updated_at = now()
+           FROM ranked
+          WHERE tss.team_id = ranked.team_id AND tss.season = ranked.season
+            AND tss.elo_rank IS DISTINCT FROM ranked.rk",
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(rated)
+}
+
+/// Every `season` team's rating going into a game played after `as_of`: the
+/// point-in-time Elo (`pit_team`). It is the rating after the team's latest
+/// game on or before `as_of`, carried over if that game was in an earlier
+/// season, and [`ELO_INIT`] for a team with no game yet, exactly the pre-game
+/// value the sequential update gives and the training frame reads from
+/// `team_game_elo.elo_before`.
+pub async fn ratings_as_of(
+    pool: &PgPool,
+    season: i32,
+    as_of: NaiveDate,
+) -> Result<HashMap<Uuid, f64>, sqlx::Error> {
+    let rows: Vec<(Uuid, Option<i32>, Option<f64>)> = sqlx::query_as(
+        "SELECT t.id, latest.season, latest.elo_after
+           FROM teams t
+           LEFT JOIN LATERAL (
+               SELECT e.season, e.elo_after
+                 FROM team_game_elo e
+                WHERE e.team_key = t.natstat_id AND e.season <= $1 AND e.game_date <= $2
+                ORDER BY e.game_date DESC, e.game_id DESC
+                LIMIT 1
+           ) latest ON true
+          WHERE t.season = $1",
+    )
+    .bind(season)
+    .bind(as_of)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(team, last_season, after)| {
+            let r = match (last_season, after) {
+                (Some(s), Some(a)) => rating_entering(a, s, season),
+                _ => ELO_INIT,
+            };
+            (team, r)
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -567,6 +685,30 @@ mod tests {
             rating_entering(last_2015.elo_after, 2015, 2016),
             first_2016.elo_before
         );
+    }
+
+    #[test]
+    fn a_season_rating_is_the_last_game_or_the_carried_one() {
+        let mk = |season, after| EloRow {
+            game_id: Uuid::nil(),
+            team_id: Uuid::nil(),
+            team_key: "AAA".into(),
+            season,
+            game_date: d("2015-01-01"),
+            elo_before: 0.0,
+            elo_after: after,
+        };
+        let rows = vec![mk(2015, 1600.0), mk(2015, 1620.0), mk(2017, 1400.0)];
+        let by_key = season_end_ratings(&rows);
+        // Final rating of a season it played.
+        assert_eq!(rating_for(&by_key, "AAA", 2015), 1620.0);
+        assert_eq!(rating_for(&by_key, "AAA", 2017), 1400.0);
+        // A season it has not played yet, or sat out: carried once.
+        assert_eq!(rating_for(&by_key, "AAA", 2016), carry_over(1620.0));
+        assert_eq!(rating_for(&by_key, "AAA", 2018), carry_over(1400.0));
+        // Before its first game ever, and an unknown team: a new team.
+        assert_eq!(rating_for(&by_key, "AAA", 2014), ELO_INIT);
+        assert_eq!(rating_for(&by_key, "BBB", 2016), ELO_INIT);
     }
 
     #[test]

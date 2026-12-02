@@ -1,0 +1,499 @@
+{
+  "per_season": [
+    {
+      "season": 2022,
+      "n": 1,
+      "players": 2600,
+      "pct_primary": 30.7,
+      "pct_top2": 47.8
+    },
+    {
+      "season": 2022,
+      "n": 2,
+      "players": 3306,
+      "pct_primary": 37.4,
+      "pct_top2": 56.0
+    },
+    {
+      "season": 2022,
+      "n": 3,
+      "players": 3440,
+      "pct_primary": 41.7,
+      "pct_top2": 61.6
+    },
+    {
+      "season": 2022,
+      "n": 4,
+      "players": 3459,
+      "pct_primary": 46.6,
+      "pct_top2": 66.4
+    },
+    {
+      "season": 2022,
+      "n": 5,
+      "players": 3467,
+      "pct_primary": 50.1,
+      "pct_top2": 70.1
+    },
+    {
+      "season": 2022,
+      "n": 6,
+      "players": 3469,
+      "pct_primary": 53.8,
+      "pct_top2": 74.4
+    },
+    {
+      "season": 2022,
+      "n": 8,
+      "players": 3471,
+      "pct_primary": 58.4,
+      "pct_top2": 78.5
+    },
+    {
+      "season": 2022,
+      "n": 10,
+      "players": 3472,
+      "pct_primary": 62.5,
+      "pct_top2": 81.5
+    },
+    {
+      "season": 2022,
+      "n": 12,
+      "players": 3472,
+      "pct_primary": 66.7,
+      "pct_top2": 85.1
+    },
+    {
+      "season": 2022,
+      "n": 15,
+      "players": 3472,
+      "pct_primary": 70.7,
+      "pct_top2": 88.2
+    },
+    {
+      "season": 2022,
+      "n": 20,
+      "players": 3472,
+      "pct_primary": 77.3,
+      "pct_top2": 91.4
+    },
+    {
+      "season": 2022,
+      "n": 9999,
+      "players": 3472,
+      "pct_primary": 87.6,
+      "pct_top2": 95.0
+    },
+    {
+      "season": 2023,
+      "n": 1,
+      "players": 2574,
+      "pct_primary": 29.1,
+      "pct_top2": 47.9
+    },
+    {
+      "season": 2023,
+      "n": 2,
+      "players": 3353,
+      "pct_primary": 35.4,
+      "pct_top2": 53.8
+    },
+    {
+      "season": 2023,
+      "n": 3,
+      "players": 3426,
+      "pct_primary": 41.0,
+      "pct_top2": 61.4
+    },
+    {
+      "season": 2023,
+      "n": 4,
+      "players": 3451,
+      "pct_primary": 46.7,
+      "pct_top2": 67.7
+    },
+    {
+      "season": 2023,
+      "n": 5,
+      "players": 3459,
+      "pct_primary": 51.0,
+      "pct_top2": 72.2
+    },
+    {
+      "season": 2023,
+      "n": 6,
+      "players": 3460,
+      "pct_primary": 54.7,
+      "pct_top2": 75.3
+    },
+    {
+      "season": 2023,
+      "n": 8,
+      "players": 3462,
+      "pct_primary": 59.1,
+      "pct_top2": 80.3
+    },
+    {
+      "season": 2023,
+      "n": 10,
+      "players": 3462,
+      "pct_primary": 64.2,
+      "pct_top2": 84.1
+    },
+    {
+      "season": 2023,
+      "n": 12,
+      "players": 3462,
+      "pct_primary": 68.4,
+      "pct_top2": 86.8
+    },
+    {
+      "season": 2023,
+      "n": 15,
+      "players": 3462,
+      "pct_primary": 72.6,
+      "pct_top2": 89.6
+    },
+    {
+      "season": 2023,
+      "n": 20,
+      "players": 3462,
+      "pct_primary": 78.1,
+      "pct_top2": 93.0
+    },
+    {
+      "season": 2023,
+      "n": 9999,
+      "players": 3462,
+      "pct_primary": 88.4,
+      "pct_top2": 96.4
+    },
+    {
+      "season": 2024,
+      "n": 1,
+      "players": 2547,
+      "pct_primary": 30.0,
+      "pct_top2": 48.0
+    },
+    {
+      "season": 2024,
+      "n": 2,
+      "players": 3381,
+      "pct_primary": 35.2,
+      "pct_top2": 55.5
+    },
+    {
+      "season": 2024,
+      "n": 3,
+      "players": 3494,
+      "pct_primary": 42.4,
+      "pct_top2": 63.7
+    },
+    {
+      "season": 2024,
+      "n": 4,
+      "players": 3503,
+      "pct_primary": 47.5,
+      "pct_top2": 69.4
+    },
+    {
+      "season": 2024,
+      "n": 5,
+      "players": 3510,
+      "pct_primary": 51.5,
+      "pct_top2": 73.4
+    },
+    {
+      "season": 2024,
+      "n": 6,
+      "players": 3516,
+      "pct_primary": 54.1,
+      "pct_top2": 75.6
+    },
+    {
+      "season": 2024,
+      "n": 8,
+      "players": 3519,
+      "pct_primary": 59.9,
+      "pct_top2": 81.3
+    },
+    {
+      "season": 2024,
+      "n": 10,
+      "players": 3519,
+      "pct_primary": 63.2,
+      "pct_top2": 83.9
+    },
+    {
+      "season": 2024,
+      "n": 12,
+      "players": 3519,
+      "pct_primary": 67.0,
+      "pct_top2": 86.4
+    },
+    {
+      "season": 2024,
+      "n": 15,
+      "players": 3519,
+      "pct_primary": 72.1,
+      "pct_top2": 89.3
+    },
+    {
+      "season": 2024,
+      "n": 20,
+      "players": 3519,
+      "pct_primary": 79.5,
+      "pct_top2": 93.2
+    },
+    {
+      "season": 2024,
+      "n": 9999,
+      "players": 3519,
+      "pct_primary": 88.9,
+      "pct_top2": 95.9
+    },
+    {
+      "season": 2025,
+      "n": 1,
+      "players": 2540,
+      "pct_primary": 31.6,
+      "pct_top2": 49.6
+    },
+    {
+      "season": 2025,
+      "n": 2,
+      "players": 3441,
+      "pct_primary": 35.6,
+      "pct_top2": 53.9
+    },
+    {
+      "season": 2025,
+      "n": 3,
+      "players": 3519,
+      "pct_primary": 42.1,
+      "pct_top2": 62.6
+    },
+    {
+      "season": 2025,
+      "n": 4,
+      "players": 3538,
+      "pct_primary": 46.1,
+      "pct_top2": 67.4
+    },
+    {
+      "season": 2025,
+      "n": 5,
+      "players": 3545,
+      "pct_primary": 50.0,
+      "pct_top2": 71.4
+    },
+    {
+      "season": 2025,
+      "n": 6,
+      "players": 3548,
+      "pct_primary": 53.6,
+      "pct_top2": 75.2
+    },
+    {
+      "season": 2025,
+      "n": 8,
+      "players": 3549,
+      "pct_primary": 59.7,
+      "pct_top2": 80.5
+    },
+    {
+      "season": 2025,
+      "n": 10,
+      "players": 3550,
+      "pct_primary": 64.1,
+      "pct_top2": 83.5
+    },
+    {
+      "season": 2025,
+      "n": 12,
+      "players": 3550,
+      "pct_primary": 67.7,
+      "pct_top2": 86.7
+    },
+    {
+      "season": 2025,
+      "n": 15,
+      "players": 3550,
+      "pct_primary": 71.5,
+      "pct_top2": 89.1
+    },
+    {
+      "season": 2025,
+      "n": 20,
+      "players": 3550,
+      "pct_primary": 78.1,
+      "pct_top2": 92.8
+    },
+    {
+      "season": 2025,
+      "n": 9999,
+      "players": 3550,
+      "pct_primary": 88.4,
+      "pct_top2": 95.8
+    },
+    {
+      "season": 2026,
+      "n": 1,
+      "players": 2547,
+      "pct_primary": 29.4,
+      "pct_top2": 48.3
+    },
+    {
+      "season": 2026,
+      "n": 2,
+      "players": 3383,
+      "pct_primary": 35.8,
+      "pct_top2": 55.6
+    },
+    {
+      "season": 2026,
+      "n": 3,
+      "players": 3532,
+      "pct_primary": 40.9,
+      "pct_top2": 60.8
+    },
+    {
+      "season": 2026,
+      "n": 4,
+      "players": 3542,
+      "pct_primary": 46.5,
+      "pct_top2": 66.9
+    },
+    {
+      "season": 2026,
+      "n": 5,
+      "players": 3546,
+      "pct_primary": 49.5,
+      "pct_top2": 70.2
+    },
+    {
+      "season": 2026,
+      "n": 6,
+      "players": 3548,
+      "pct_primary": 52.8,
+      "pct_top2": 74.5
+    },
+    {
+      "season": 2026,
+      "n": 8,
+      "players": 3549,
+      "pct_primary": 57.3,
+      "pct_top2": 78.9
+    },
+    {
+      "season": 2026,
+      "n": 10,
+      "players": 3549,
+      "pct_primary": 61.1,
+      "pct_top2": 82.2
+    },
+    {
+      "season": 2026,
+      "n": 12,
+      "players": 3550,
+      "pct_primary": 65.2,
+      "pct_top2": 84.8
+    },
+    {
+      "season": 2026,
+      "n": 15,
+      "players": 3550,
+      "pct_primary": 70.2,
+      "pct_top2": 87.9
+    },
+    {
+      "season": 2026,
+      "n": 20,
+      "players": 3550,
+      "pct_primary": 76.7,
+      "pct_top2": 91.8
+    },
+    {
+      "season": 2026,
+      "n": 9999,
+      "players": 3550,
+      "pct_primary": 87.2,
+      "pct_top2": 95.1
+    }
+  ],
+  "pooled": [
+    {
+      "n": 1,
+      "players": 2561.0,
+      "pct_primary": 30.2,
+      "pct_top2": 48.3
+    },
+    {
+      "n": 2,
+      "players": 3372.0,
+      "pct_primary": 35.9,
+      "pct_top2": 55.0
+    },
+    {
+      "n": 3,
+      "players": 3482.0,
+      "pct_primary": 41.6,
+      "pct_top2": 62.0
+    },
+    {
+      "n": 4,
+      "players": 3498.0,
+      "pct_primary": 46.7,
+      "pct_top2": 67.6
+    },
+    {
+      "n": 5,
+      "players": 3505.0,
+      "pct_primary": 50.4,
+      "pct_top2": 71.5
+    },
+    {
+      "n": 6,
+      "players": 3508.0,
+      "pct_primary": 53.8,
+      "pct_top2": 75.0
+    },
+    {
+      "n": 8,
+      "players": 3510.0,
+      "pct_primary": 58.9,
+      "pct_top2": 79.9
+    },
+    {
+      "n": 10,
+      "players": 3510.0,
+      "pct_primary": 63.0,
+      "pct_top2": 83.0
+    },
+    {
+      "n": 12,
+      "players": 3510.0,
+      "pct_primary": 67.0,
+      "pct_top2": 86.0
+    },
+    {
+      "n": 15,
+      "players": 3510.0,
+      "pct_primary": 71.4,
+      "pct_top2": 88.8
+    },
+    {
+      "n": 20,
+      "players": 3510.0,
+      "pct_primary": 77.9,
+      "pct_top2": 92.4
+    },
+    {
+      "n": 9999,
+      "players": 3510.0,
+      "pct_primary": 88.1,
+      "pct_top2": 95.6
+    }
+  ],
+  "ceiling_pct_primary": 88.1
+}

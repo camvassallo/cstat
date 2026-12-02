@@ -19,8 +19,8 @@
     ],
     "n_games": 48982,
     "artifacts": {
-      "pit_margin_model.onnx": "b36b99bbec83e6bc4ed6e892dd6b8e370b0b053bc35be7b65c189fe7c3948b80",
-      "pit_total_model.onnx": "bf9e433e81178718012db91e545249dbeb3dedf77ab40184c5742dbdbca8449d"
+      "pit_margin_model.onnx": "93a6d9b3e82097551ea889e22def0388203651518dcfb1383b2efa2894fdd264",
+      "pit_total_model.onnx": "7f77868fae8867e32fb6b94781b28f305cfa5820494214d03e4641215fbd6a6c"
     }
   },
   "features": [
@@ -145,33 +145,33 @@
       ],
       "n_games_train": 4282,
       "iterations": {
-        "margin": 121,
-        "total": 175
+        "margin": 91,
+        "total": 143
       },
       "artifacts": {
         "margin": {
           "file": "pit_2016_margin_model.onnx",
-          "sha256": "330b2d07045b8ac119e431f94849565c7b88dad388807b8c9a53efaad4ca2f1d"
+          "sha256": "bc88d31d65d63f80942ae280209fa5a123581ae035eebbb33251be533e85e459"
         },
         "total": {
           "file": "pit_2016_total_model.onnx",
-          "sha256": "ef222fc4056c68395c2ab151f7849cb365b92f97da6b3865b019ecf9c8a85229"
+          "sha256": "8baacb3a3a95174f8f23a93ab06e33c6cbe5322b0486d8940a67d722cb2f4225"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 5.680652730433167e-06,
-        "total": 0.22843716802512404
+        "margin": 0.15243008847554051,
+        "total": 9.22146313655503e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.458685919751504,
-          "margin_winner_acc": 0.7331081081081081,
-          "total_mae": 14.542216918057157,
+          "margin_mae": 8.522485569716004,
+          "margin_winner_acc": 0.7287644787644788,
+          "total_mae": 14.405077743775237,
           "n": 4144
         },
         "full_fit_seen": {
-          "margin_mae": 8.09961773179965,
-          "margin_winner_acc": 0.7454150579150579
+          "margin_mae": 8.110329795163723,
+          "margin_winner_acc": 0.7458976833976834
         }
       }
     },
@@ -183,33 +183,33 @@
       ],
       "n_games_train": 8426,
       "iterations": {
-        "margin": 158,
-        "total": 106
+        "margin": 251,
+        "total": 101
       },
       "artifacts": {
         "margin": {
           "file": "pit_2017_margin_model.onnx",
-          "sha256": "47ea05c82d84aa49ef4497e54282a4fb2b6b32f871e0ce4f1d8b15c1644b0806"
+          "sha256": "44ac2ecc7441645db8b9dc18c2ba097bb7f11daee778d1e7f982e0bed81b7bd6"
         },
         "total": {
           "file": "pit_2017_total_model.onnx",
-          "sha256": "bcb9bfe6ceef97fc73be94be295449517c513d3e8088106ec79ff37a619c72db"
+          "sha256": "1590b1ea4da780c3ad774a67c186544100d879e927219c9baf6e5ac4e5fbee38"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.09948856717241505,
-        "total": 0.36498085799667024
+        "margin": 0.17109112039562557,
+        "total": 0.18556604970285662
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.436546660847574,
-          "margin_winner_acc": 0.7285983066792098,
-          "total_mae": 13.843046003627826,
+          "margin_mae": 8.468423226172781,
+          "margin_winner_acc": 0.7281279397930386,
+          "total_mae": 13.845196867388285,
           "n": 4252
         },
         "full_fit_seen": {
-          "margin_mae": 8.156059198946739,
-          "margin_winner_acc": 0.7420037629350894
+          "margin_mae": 8.156375097236113,
+          "margin_winner_acc": 0.7443555973659455
         }
       }
     },
@@ -222,33 +222,33 @@
       ],
       "n_games_train": 12678,
       "iterations": {
-        "margin": 175,
-        "total": 148
+        "margin": 102,
+        "total": 175
       },
       "artifacts": {
         "margin": {
           "file": "pit_2018_margin_model.onnx",
-          "sha256": "f449b7523c9622ee914e57189778af3166bf645c69c553d74869b2d907bf670b"
+          "sha256": "d88caea8cdc149dcec68f21b6c81e63ef59de46381f01e03e58cd4ff66581133"
         },
         "total": {
           "file": "pit_2018_total_model.onnx",
-          "sha256": "6c28824d6578ed071121edc494c8fc91ed640671d3bb891949752a92e322bb3f"
+          "sha256": "8e210047dadbf36fa3e60fbadbe4795bfd01d1bcf0522dabe924fcb4dc7bd486"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.2919049345352498,
-        "total": 0.2883628792287709
+        "margin": 6.554044883699817e-06,
+        "total": 8.081591658992693e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.676646023640473,
-          "margin_winner_acc": 0.7316230883078441,
-          "total_mae": 13.977319869419318,
+          "margin_mae": 8.689833672331146,
+          "margin_winner_acc": 0.7313764183522447,
+          "total_mae": 13.99035449008079,
           "n": 4054
         },
         "full_fit_seen": {
-          "margin_mae": 8.382421302139896,
-          "margin_winner_acc": 0.7456832757770103
+          "margin_mae": 8.346158868385217,
+          "margin_winner_acc": 0.7432165762210163
         }
       }
     },
@@ -262,33 +262,33 @@
       ],
       "n_games_train": 16732,
       "iterations": {
-        "margin": 133,
-        "total": 120
+        "margin": 144,
+        "total": 165
       },
       "artifacts": {
         "margin": {
           "file": "pit_2019_margin_model.onnx",
-          "sha256": "6ad0e52b099d1f54c5e13daca966b2381fb82e77159e62e47bf2315f7a2362a3"
+          "sha256": "264425b39d77c3f8e96586cd2c611253b7672f0108ea607cd07b9e0a4e7ec783"
         },
         "total": {
           "file": "pit_2019_total_model.onnx",
-          "sha256": "fba2748017de916b57d57b4c3d07e279d7e288f3e80fda9b63a826ee81e40946"
+          "sha256": "7b45829c7beb77f1f90683dfea8d51bf5e3353b2aceae673a61a5d96e6027735"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 8.178730386276811e-06,
-        "total": 0.13264131407441937
+        "margin": 9.193693237818934e-06,
+        "total": 0.14290650075659528
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.584152347532731,
-          "margin_winner_acc": 0.7278422273781903,
-          "total_mae": 14.040958389810283,
+          "margin_mae": 8.60754992836907,
+          "margin_winner_acc": 0.725754060324826,
+          "total_mae": 14.05841187300929,
           "n": 4310
         },
         "full_fit_seen": {
-          "margin_mae": 8.344306800412266,
-          "margin_winner_acc": 0.7436194895591647
+          "margin_mae": 8.327665417842748,
+          "margin_winner_acc": 0.7445475638051045
         }
       }
     },
@@ -303,33 +303,33 @@
       ],
       "n_games_train": 21042,
       "iterations": {
-        "margin": 180,
-        "total": 78
+        "margin": 215,
+        "total": 80
       },
       "artifacts": {
         "margin": {
           "file": "pit_2020_margin_model.onnx",
-          "sha256": "76767651e02c6556b77c902ad6f0b34c7fbc75dea1687a1e2c97b364bd18433e"
+          "sha256": "db8ef06323dbce867c62e9d643fcdc800826b2d4c4590141f41b1b4e9224d78a"
         },
         "total": {
           "file": "pit_2020_total_model.onnx",
-          "sha256": "14013c5f8fd13d085b22f96390f3700ed2bedff277f568d6a83a8f49dad50686"
+          "sha256": "495022f9211619e399e121d5a5090158a124b007a8b2e0842715821f0670d22d"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.08835481994486605,
-        "total": 7.41313086507489e-05
+        "margin": 0.1236223353489816,
+        "total": 7.201346895158167e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.65532791069316,
-          "margin_winner_acc": 0.7197083961789844,
-          "total_mae": 13.414651388220172,
+          "margin_mae": 8.680274508643079,
+          "margin_winner_acc": 0.7184514831573655,
+          "total_mae": 13.403372039087335,
           "n": 3978
         },
         "full_fit_seen": {
-          "margin_mae": 8.423604200630873,
-          "margin_winner_acc": 0.7277526395173454
+          "margin_mae": 8.415971790362129,
+          "margin_winner_acc": 0.7285067873303167
         }
       }
     },
@@ -345,33 +345,33 @@
       ],
       "n_games_train": 25020,
       "iterations": {
-        "margin": 144,
-        "total": 190
+        "margin": 154,
+        "total": 195
       },
       "artifacts": {
         "margin": {
           "file": "pit_2021_margin_model.onnx",
-          "sha256": "3e0ae59c407cad71ba04039700687a72498c4e8b7ab479172ab64261fcbe74bf"
+          "sha256": "85d0432910d4de9f0e87715506aa1f15edccef34169c5eab0c3f456bf58bf5bc"
         },
         "total": {
           "file": "pit_2021_total_model.onnx",
-          "sha256": "a911ca37575316128f84897777f9324610ead30168c1edd15f02c9456a0cf636"
+          "sha256": "d053173ed679af85826517f42bf2df63638396791e7b593881d1c99c02c1682e"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.16415153551042105,
-        "total": 0.2406395610431673
+        "margin": 7.543205576610035e-06,
+        "total": 7.532450814551339e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.912804894727461,
-          "margin_winner_acc": 0.6967117988394584,
-          "total_mae": 13.34965987337813,
+          "margin_mae": 8.939551023231958,
+          "margin_winner_acc": 0.6963249516441006,
+          "total_mae": 13.333988965351123,
           "n": 2585
         },
         "full_fit_seen": {
-          "margin_mae": 8.63133857355267,
-          "margin_winner_acc": 0.7125725338491296
+          "margin_mae": 8.628693979646076,
+          "margin_winner_acc": 0.7106382978723405
         }
       }
     },
@@ -388,33 +388,33 @@
       ],
       "n_games_train": 27605,
       "iterations": {
-        "margin": 145,
-        "total": 162
+        "margin": 146,
+        "total": 179
       },
       "artifacts": {
         "margin": {
           "file": "pit_2022_margin_model.onnx",
-          "sha256": "4cd975c2d6959e70c8b7d20c33b1d4e8063003c3f849313fe65beefce353a59f"
+          "sha256": "24e18a54c06e58319c69cbf9eebc34fb10964de64c543ab88fa80a443facb056"
         },
         "total": {
           "file": "pit_2022_total_model.onnx",
-          "sha256": "3232fa628cb36e7b9899cdf1a6102bd07bbb36ca0f158bf42a0e840f63df53b6"
+          "sha256": "e7751f35f6632f2d84927303032a56dd6be9bff8ec024fcd3ca0b8bc8f6be5fe"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.12078929532093641,
-        "total": 8.775508359804007e-05
+        "margin": 6.945710733674559e-06,
+        "total": 8.840287574685135e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.450015273856971,
-          "margin_winner_acc": 0.7225579053373615,
-          "total_mae": 13.145484245491279,
+          "margin_mae": 8.453984945602567,
+          "margin_winner_acc": 0.724320241691843,
+          "total_mae": 13.14502019702935,
           "n": 3972
         },
         "full_fit_seen": {
-          "margin_mae": 8.218380969173216,
-          "margin_winner_acc": 0.729103726082578
+          "margin_mae": 8.200034129560455,
+          "margin_winner_acc": 0.7343907351460222
         }
       }
     },
@@ -432,33 +432,33 @@
       ],
       "n_games_train": 31577,
       "iterations": {
-        "margin": 211,
+        "margin": 235,
         "total": 169
       },
       "artifacts": {
         "margin": {
           "file": "pit_2023_margin_model.onnx",
-          "sha256": "7f471f514d406fe23354dfda5b7287cfbc42dc743755fbafc1eeea8b64fdcaf8"
+          "sha256": "0b224f75b3ebe8f86ee0d9b0f4e4c89e369124dd16ff0ce168713d7682145c1c"
         },
         "total": {
           "file": "pit_2023_total_model.onnx",
-          "sha256": "b47dc715864232c6f514529b45bebd1651f49e226e8a93457c15a7767f9fd321"
+          "sha256": "0aff46aabae6e6ad4c16c35086e40c4966101a728fbaec11ff6268ecff63cd80"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.24919121813407763,
-        "total": 8.59232340815197e-05
+        "margin": 6.509310694013948e-06,
+        "total": 8.856845033733407e-05
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.585407345467832,
-          "margin_winner_acc": 0.7224149895905622,
-          "total_mae": 13.212301842059942,
+          "margin_mae": 8.611648060449662,
+          "margin_winner_acc": 0.7214897062225306,
+          "total_mae": 13.209135989641547,
           "n": 4323
         },
         "full_fit_seen": {
-          "margin_mae": 8.365749829987324,
-          "margin_winner_acc": 0.7321304649548924
+          "margin_mae": 8.358979714948077,
+          "margin_winner_acc": 0.7318991441128846
         }
       }
     },
@@ -477,33 +477,33 @@
       ],
       "n_games_train": 35900,
       "iterations": {
-        "margin": 231,
-        "total": 225
+        "margin": 161,
+        "total": 174
       },
       "artifacts": {
         "margin": {
           "file": "pit_2024_margin_model.onnx",
-          "sha256": "c16652d74057175fafaaa5ee40c887d66eb329551fd6537db2af37f1aa5b6c59"
+          "sha256": "7ee056904ab2789a67c827c06de6dd928c9705accc6c2394a2fdc9f998133be3"
         },
         "total": {
           "file": "pit_2024_total_model.onnx",
-          "sha256": "f83ffc5338e1c402c645337a9fa7a3b65d1a297ff2fa11abacdf081c8c85aa6d"
+          "sha256": "399b267f0f2e794f9da0729dd01c5cff0d5d35ebd3996f2da8c308a61f53aa08"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 6.825017297984459e-06,
-        "total": 0.3039435795130032
+        "margin": 7.655540546380735e-06,
+        "total": 0.07466866628251978
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.684491428334853,
-          "margin_winner_acc": 0.7187285616281729,
-          "total_mae": 13.273801857070945,
+          "margin_mae": 8.709104403451498,
+          "margin_winner_acc": 0.7180425337297051,
+          "total_mae": 13.279782682049388,
           "n": 4373
         },
         "full_fit_seen": {
-          "margin_mae": 8.46998705549293,
-          "margin_winner_acc": 0.7251314886805397
+          "margin_mae": 8.443569294383321,
+          "margin_winner_acc": 0.7281042762405671
         }
       }
     },
@@ -523,32 +523,32 @@
       ],
       "n_games_train": 40273,
       "iterations": {
-        "margin": 331,
-        "total": 394
+        "margin": 285,
+        "total": 390
       },
       "artifacts": {
         "margin": {
           "file": "pit_2025_margin_model.onnx",
-          "sha256": "a04e6851ad879c92098225c82b3a600fb4bc0d6fa36cd46dfe9ad043c51b73ac"
+          "sha256": "d7a65439e867d29765d8659778ca9c6b77d9d3c069055e87800dd4b303a9e353"
         },
         "total": {
           "file": "pit_2025_total_model.onnx",
-          "sha256": "a73731a8e157a7c68ce4e54228717279bc1f86ca9da7abdebb79890e2ceea80d"
+          "sha256": "7f7875c87a19accf5d905fc44f2861c7d5d1f068942365537ea50d9a88a0a5a4"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.07025921429492854,
-        "total": 0.39124384336616913
+        "margin": 0.1741632845595773,
+        "total": 0.39444969369662886
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.629169372697937,
-          "margin_winner_acc": 0.7373209006140551,
-          "total_mae": 13.209278221157872,
+          "margin_mae": 8.624373943885832,
+          "margin_winner_acc": 0.7384580395724357,
+          "total_mae": 13.215503556339673,
           "n": 4397
         },
         "full_fit_seen": {
-          "margin_mae": 8.421645397917283,
+          "margin_mae": 8.39958260862711,
           "margin_winner_acc": 0.7457357289060723
         }
       }
@@ -570,33 +570,33 @@
       ],
       "n_games_train": 44670,
       "iterations": {
-        "margin": 306,
-        "total": 337
+        "margin": 370,
+        "total": 289
       },
       "artifacts": {
         "margin": {
           "file": "pit_2026_margin_model.onnx",
-          "sha256": "89cff085d6da5e914603e1dc3600c197071f68b48b83537b06735698e02c35d4"
+          "sha256": "7403d4e516ed188af840b2c62663151e9d48ba0802ff7b3a190e70b084f1992c"
         },
         "total": {
           "file": "pit_2026_total_model.onnx",
-          "sha256": "a2a2567b1f54db8dbf498119755de47a62cbde24188dd367288a13acb3d03d98"
+          "sha256": "fb53cfff8a3b317b6ef67c8f87bb9486bb11b5a75419f1de452481ca86d94735"
         }
       },
       "onnx_max_abs_diff": {
-        "margin": 0.005278940916567443,
-        "total": 0.3364880730072741
+        "margin": 0.17859757582325275,
+        "total": 0.09963303567164417
       },
       "test": {
         "held_out": {
-          "margin_mae": 8.7054622996931,
-          "margin_winner_acc": 0.7135899814471243,
-          "total_mae": 13.886858141242547,
+          "margin_mae": 8.710651556880988,
+          "margin_winner_acc": 0.7159090909090909,
+          "total_mae": 13.862472358651111,
           "n": 4312
         },
         "full_fit_seen": {
-          "margin_mae": 8.484197271621241,
-          "margin_winner_acc": 0.7224025974025974
+          "margin_mae": 8.466211015803413,
+          "margin_winner_acc": 0.7270408163265306
         }
       }
     }

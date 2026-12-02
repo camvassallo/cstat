@@ -92,8 +92,9 @@ impl TeamStats {
     ///
     /// A team with no game by the cutoff rates as league average, because a
     /// missing value reads as zero in `assemble_features` and would put it 100
-    /// points behind its opponent. A team with no Elo in the log keeps the
-    /// stored rating, for the same reason.
+    /// points behind its opponent. Every team of the season has a cutoff Elo
+    /// (a team with no game yet has the starting rating, as in training); a
+    /// team missing from the map keeps the stored rating, for the same reason.
     pub fn at_cutoff(&self, team: Uuid, pit: &PitTeams) -> TeamStats {
         let mut stats = self.clone();
         match pit.ratings.get(&team) {
