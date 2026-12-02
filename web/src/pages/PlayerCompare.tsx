@@ -104,6 +104,7 @@ const pctVal = (v: number | null | undefined) =>
 // Delta formatters for advantage chips (always render absolute value).
 const dFmt1 = (n: number) => n.toFixed(1);
 const dFmt2 = (n: number) => n.toFixed(2);
+const dFmtFrac = (n: number) => (n * 100).toFixed(1);
 const dFmtPpFrac = (n: number) => (n * 100).toFixed(1) + 'pp';
 const dFmtPpDirect = (n: number) => n.toFixed(1) + 'pp';
 
@@ -696,7 +697,7 @@ export default function PlayerCompare() {
         { label: 'DR%', deltaFmt: dFmtPpDirect, raws: players.map((p) => p.season_stats?.drb_pct), cells: players.map((p) => ({ value: pctVal(p.season_stats?.drb_pct), pctile: p.percentiles?.drb_pct_pct, color: p.color })) },
         { label: 'STL%', deltaFmt: dFmtPpDirect, raws: players.map((p) => p.season_stats?.stl_pct), cells: players.map((p) => ({ value: pctVal(p.season_stats?.stl_pct), pctile: p.percentiles?.stl_pct_pct, color: p.color })) },
         { label: 'BLK%', deltaFmt: dFmtPpDirect, raws: players.map((p) => p.season_stats?.blk_pct), cells: players.map((p) => ({ value: pctVal(p.season_stats?.blk_pct), pctile: p.percentiles?.blk_pct_pct, color: p.color })) },
-        { label: 'FT Rate', deltaFmt: dFmt2, raws: players.map((p) => p.season_stats?.ft_rate), cells: players.map((p) => ({ value: fmt(p.season_stats?.ft_rate, 2), pctile: p.percentiles?.ft_rate_pct, color: p.color })) },
+        { label: 'FT Rate', deltaFmt: dFmtFrac, raws: players.map((p) => p.season_stats?.ft_rate), cells: players.map((p) => ({ value: p.season_stats?.ft_rate != null ? dFmtFrac(p.season_stats.ft_rate) : '—', pctile: p.percentiles?.ft_rate_pct, color: p.color })) },
       ]
     : [];
 

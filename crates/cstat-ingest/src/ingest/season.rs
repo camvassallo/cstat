@@ -1439,13 +1439,12 @@ impl<'a> SeasonIngester<'a> {
             }
         }
 
-        // --- 5. ELO ratings (best-effort — the `/elo` endpoint is the SOLE
-        // writer of `team_season_stats.elo_rating`/`elo_rank`, which feeds the
-        // served `diff_elo_rating` model feature; `compute_all` never touches
-        // those columns, so without this step the ELO feature would go stale
-        // all season, and every prediction would run on a zero Elo difference.
-        // Distinct from forecasts above, which writes `game_forecasts`, and no
-        // longer carries Elo. May be empty before NatStat's nightly ELO run. ---
+        // --- 5. NatStat's Elo log (archive only). The served Elo is the
+        // in-house rating `compute_all` writes (`cstat_core::team_elo`: the
+        // pit features, `team_season_stats.elo_rating`, the game models), so
+        // this writes `team_elo_games` and nothing served. A failure is a
+        // warning, not a degraded run, and `elo` is not served-critical
+        // (NatStat migration plan §4.5 step 6). ---
         let t0 = Utc::now();
         match super::elo::ingest_elo_ratings(self.client, self.pool, self.season).await {
             Ok(n) => {
@@ -1456,11 +1455,16 @@ impl<'a> SeasonIngester<'a> {
             }
             Err(e) => {
                 let msg = e.to_string();
-                warn!(season = self.season, error = %msg, "ELO ratings refresh failed; continuing");
+                warn!(season = self.season, error = %msg, "NatStat Elo archive failed; nothing served reads it");
                 ledger
                     .record("elo", StepStatus::Failed, None, t0, Some(&msg))
                     .await;
-                failures.push(format!("elo: {msg}"));
+                // An account refusal already has its own issue line.
+                if self.client.account_refusal().is_none() {
+                    source_warnings.push(format!(
+                        "elo: NatStat's Elo log was not archived ({msg}); the served Elo is in-house"
+                    ));
+                }
             }
         }
 

@@ -98,13 +98,13 @@ function FourFactors({
         { label: 'eFG%', value: pct(team.effective_fg_pct), rank: rkStr(team.effective_fg_pct_rank), rankNum: team.effective_fg_pct_rank },
         { label: 'TOV%', value: pct(team.turnover_pct), rank: rkStr(team.turnover_pct_rank), rankNum: team.turnover_pct_rank },
         { label: 'ORB%', value: pct(team.off_rebound_pct), rank: rkStr(team.off_rebound_pct_rank), rankNum: team.off_rebound_pct_rank },
-        { label: 'FT Rate', value: fmt(team.ft_rate, 2), rank: rkStr(team.ft_rate_rank), rankNum: team.ft_rate_rank },
+        { label: 'FT Rate', value: fracPct(team.ft_rate), rank: rkStr(team.ft_rate_rank), rankNum: team.ft_rate_rank },
       ]
     : [
         { label: 'eFG%', value: pct(team.opp_effective_fg_pct), rank: rkStr(team.opp_effective_fg_pct_rank), rankNum: team.opp_effective_fg_pct_rank },
         { label: 'TOV%', value: pct(team.opp_turnover_pct), rank: rkStr(team.opp_turnover_pct_rank), rankNum: team.opp_turnover_pct_rank },
         { label: 'DRB%', value: pct(team.def_rebound_pct), rank: rkStr(team.def_rebound_pct_rank), rankNum: team.def_rebound_pct_rank },
-        { label: 'FT Rate', value: fmt(team.opp_ft_rate, 2), rank: rkStr(team.opp_ft_rate_rank), rankNum: team.opp_ft_rate_rank },
+        { label: 'FT Rate', value: fracPct(team.opp_ft_rate), rank: rkStr(team.opp_ft_rate_rank), rankNum: team.opp_ft_rate_rank },
       ];
 
   return (

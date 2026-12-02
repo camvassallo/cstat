@@ -214,9 +214,10 @@ with `cstat-ingest broadcasts --from YYYY-MM-DD --to YYYY-MM-DD`; times are
 published months ahead, networks only a couple of weeks.
 
 Window defaults to **yesterday..today (UTC)** so NatStat's overnight stat
-corrections are picked up. Torvik + `/elo` refresh **before** `compute_all`, so
-`cam_gbpm_v3` / `pit_cam_v3` and the served `diff_elo_rating` feature don't
-recompute from stale inputs (the M1 correctness fix).
+corrections are picked up. Torvik refreshes **before** `compute_all`, so
+`cam_gbpm_v3` / `pit_cam_v3` don't recompute from stale inputs (the M1
+correctness fix). The served `diff_elo_rating` feature is computed inside
+`compute_all` from the night's games (the in-house Elo), so it needs no feed.
 
 **Post-compute quality gates (M5).** After a successful compute the run adds two
 non-fatal gates — the served-critical chain already finished, so a gate failure
@@ -456,7 +457,7 @@ plus an overall verdict:
 }
 ```
 
-The served-critical steps are `box_scores`, `elo`, `torvik`, `torvik_games` and
+The served-critical steps are `box_scores`, `torvik`, `torvik_games` and
 `compute` (`SERVED_CRITICAL` in `crates/cstat-api/src/routes/health.rs`).
 **`box_scores` replaced NatStat's `games` / `player_perfs` / `team_perfs`**
 (`docs/natstat_migration_plan.md` §4.5 step 5): the nightly records it `ok`
@@ -467,9 +468,11 @@ covers keeps this endpoint green (the Slack post still says DEGRADED), and a
 night with no box source turns it red on the usual 36h clock. NatStat's three
 rows are still recorded and still listed here, just not held to the rule. Until
 the first nightly writes a `box_scores` row, `games` stands in for it, so a
-deploy does not turn the endpoint red for the hours before that run. `elo` is
-still NatStat's alone, so a NatStat outage longer than 36h still turns the
-endpoint red through it until Elo moves off NatStat (§4.5 step 6).
+deploy does not turn the endpoint red for the hours before that run. `elo` left
+the list with §4.5 step 6: the served Elo is the in-house rating `compute`
+writes (`team_game_elo`, `team_season_stats.elo_rating`), so `compute` answers
+for it, and the `elo` step only archives NatStat's log into `team_elo_games`.
+Its failure is a `warnings:` line, not a DEGRADED run.
 
 ### The one exception to the 36h rule: `source_not_published` (#248)
 

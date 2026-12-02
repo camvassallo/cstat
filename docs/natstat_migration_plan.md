@@ -86,7 +86,7 @@ public game summary. CBBD from `/games`, `/games/players`, `/plays/game`,
 | `playerperfs`, `teamperfs` | `player_perfs`, `team_perfs` | CBBD `/games/players`, `/games/teams` |
 | `playbyplay` | `playbyplay` | CBBD `/plays/date` |
 | `games;lineups` | `lineups` → `natstat_lineups` | CBBD `onFloor` on each play; `/lineups/game` to cross-check |
-| `elo`, `forecasts` | `elo` → `team_elo_games`, `team_season_stats.elo_rating`, `game_forecasts` | CBBD per-game Elo — **needs a game-model retrain** (§4.4) |
+| `elo`, `forecasts` | `elo` → `team_elo_games` (archive only since #522), `game_forecasts` | In-house Elo from our own games (`team_game_elo`, §4.4; **done**, #511/#522) |
 | `pointspread`, `moneyline`, `overunder` | `lines` → `game_lines` | ESPN is already primary (`espn_game_lines`); CBBD `/lines` replaces the NatStat fallback |
 | `teamcodes`, `teams`, `players` | `teams`, `players` | CBBD `/teams`, `/teams/roster`; class year from Torvik / ESPN (§4.6) |
 | `news` | social bot `news` job | ESPN news feed (CBBD has none) |
@@ -352,8 +352,9 @@ are clean for the shadow window:
    under "Not done".
 6. **Elo**, once §4.4 decides it. **Decided: in-house** (`experiment_elo_source.py`,
    #507; re-run after a non-D1 bug fix, a tie with NatStat's Elo on margin, totals and
-   log-loss). **First slice built** (step 6 as built, below): the rating is computed
-   and stored; the game models still read NatStat's until they are retrained on it.
+   log-loss). **Built** (step 6 as built, below): the rating is computed and stored
+   (#511), and the game models are trained on it and serve it (#522). NatStat's `elo`
+   step only archives its log and is no longer served-critical.
 7. **Retire NatStat**: teams and player metadata (§4.6); lines (drop the NatStat
    `game_lines` fallback, CBBD `/lines` takes its place under ESPN); news (**done**:
    the social bot's `news` job reads ESPN's news feed, and `cstat-ingest social` no
@@ -361,8 +362,8 @@ are clean for the shadow window:
    the second NatStat caller that likely contributed to the 2026-11-20 IP-block
    suspension; details in `docs/social_drafts.md`). Then §5's retirement.
 
-**Step 6 as built, first slice** (`crates/cstat-core/src/team_elo.rs`, migration 080,
-`cstat-ingest team-elo`, `compute_all` step 22):
+**Step 6 as built** (`crates/cstat-core/src/team_elo.rs`, migration 080,
+`cstat-ingest team-elo`, `compute_all` step 22; first slice #511, second #522):
 
 - **What.** A margin-aware Elo over every finished game of every season in `games`
   (K 20, home edge 100 and none at a neutral site, 15% regression toward 1500 at a
@@ -376,10 +377,35 @@ are clean for the shadow window:
   night's rows. No outside feed: a NatStat outage cannot stall it.
 - **Identity.** A rating carries across seasons on `teams.natstat_id`, read only in
   `team_elo::load_games`; §4.7 moves it to `espn_id` there.
-- **Not yet.** Nothing served reads it. `elo` (NatStat) stays served-critical in
-  `/api/health/ingest` while the models read NatStat's rating; the second slice
-  switches `features.py`, `pit_team.rs` and `team_season_stats.elo_rating` over,
-  retrains the game models, and drops `elo` from the critical set.
+- **Served (#522).** `features.py` trains on `team_game_elo.elo_before`; `pit_team`
+  serves a past game's rating through `team_elo::ratings_as_of` (the latest rating
+  on or before the cutoff, carried over across a season boundary by
+  `rating_entering`, 1500 for a team with no game yet); and the same refresh writes
+  `team_season_stats.elo_rating` / `elo_rank` for every season, the live path's
+  `diff_elo_rating` and the Rankings ELO column. The step fails `compute` on an
+  error again (it was fail-soft while nothing read it). NatStat's `elo` step keeps
+  running, best-effort, to archive `team_elo_games` until step 7, and is out of
+  `SERVED_CRITICAL`, so a NatStat outage no longer turns `/api/health/ingest` red.
+- **The retrain.** The game models and their `pit_*` twins were refitted on the
+  in-house rating with the same 48,982 games and feature contract, then the held-out
+  set (#468) on the same frame. Judged by `experiments/experiment_elo_switch.py`
+  (`eval_history/elo_switch_20261201_summary.json`): the same frame twice, only
+  `diff_elo` differing, the held-out walk-forward loop, repeated over LightGBM seeds.
+  Over six seeds (LightGBM's own plus 1-5), in-house minus NatStat: margin MAE
+  +0.009 ± 0.005 on 2016-2026 (worse in 6 of 6 seeds) and +0.005 ± 0.005 on
+  2021-2026 (5 of 6); win log-loss +0.0005 on 2016-2026 (6 of 6) and +0.0001 on
+  2021-2026; total MAE within noise in both. So a small real cost over the full
+  history, concentrated in 2016-2020, and a tie on the recent seasons, which
+  reproduces #507 (+0.003 on 2021-2026). Accepted: about 0.1% of an 8.6-point
+  error, against a served feature that no longer depends on NatStat. A single fit
+  per arm swings by about 0.01 (the default seed alone read +0.019), which is why
+  the check is per seed. The obvious lever left is the season-start rating: the
+  carry-over was tuned on win log-loss without roster information.
+- **Display.** The ELO column changes scale (NatStat's averaged about 1300 with an
+  SD near 290 on 2027; this one about 1550, SD near 170) and order (rank correlation
+  0.97). A results-only rating carries last season in, so a team that lost its best
+  players opens high (Michigan entered 2027 first on Elo, tenth on its roster
+  projection); the site's rating is the blended AdjEM, which sees the roster.
 
 **Step 4 as built** (`crates/cstat-ingest/src/cbbd_plays.rs`, `cstat-ingest cbbd-plays
 --from … --to … [--dry-run]`, the nightly's `cbbd_plays` step right after `espn_ids`,
@@ -451,8 +477,8 @@ migration 078):
   also pings the heartbeat `/fail` and exits non-zero, as the abort did).
   `SERVED_CRITICAL` swaps NatStat's three box steps for `box_scores`, with `games`
   standing in until the first run records it. An account refusal folds every NatStat
-  issue line it caused into one. `elo` stays NatStat-only and served-critical, so an
-  outage past 36h still turns `/api/health/ingest` red through it until step 6.
+  issue line it caused into one. `elo` was NatStat-only and served-critical until
+  step 6 (#522) moved the served Elo in-house; it now only archives NatStat's log.
 - **Precedence, per game side: NatStat over CBBD, unchanged.** NatStat's box
   replaces a CBBD fill (`clear_cbbd_rows`), a game with any box row is never
   filled, and one game side always has one source. Flipping it (CBBD's box
@@ -619,6 +645,38 @@ Retraining after this is the usual `retrain_downstream.sh` run, and
 Its fixtures are NatStat-shaped `api_cache` rows. Once ingestion reads CBBD, the
 harness needs CBBD-shaped fixtures, or it tests a path prod no longer runs. Do this
 with step 5 of §4.5, not after.
+
+### 4.9 Neutral site and venue for unplayed games
+
+NatStat leaves `is_neutral_site` false on every game it has only scheduled, so
+`compute_derived_game_fields` (`compute.rs`, #400) infers it: a home game at a
+`venue_code` where the host did not host a non-neutral game in the baseline season is
+promoted to neutral. The inference is only as good as NatStat's venue, and NatStat's
+scheduled venues are wrong in places. In 2026-27 it lists 8 of Duke's ACC home games
+(Pittsburgh, Stanford, Notre Dame, Miami, North Carolina, Florida State, NC State,
+Virginia) at Capital One Arena (venue 486) instead of Cameron (283). All 8 are promoted
+to neutral, show as (N) on the team page and are projected without Duke's home edge,
+about 3 points each. CBBD's `/games` and ESPN both have them at Cameron and not
+neutral.
+
+Replacement: take `neutralSite` (and `venue`, for display) from CBBD `/games` for every
+game matched to a CBBD game, and keep the venue inference only for games CBBD does not
+have. Pieces:
+
+- **Store it.** `cbbd::Game` already deserializes `neutral_site` and `venue`;
+  `cbbd_games` stores `neutral_site` but not `venue`, and the shadow ingest only covers
+  the last two days. `cbbd_schedule` already reads `/games` from today to the season's
+  end, so it is the place to persist both for unplayed games, at no extra quota.
+- **Apply it.** In compute, set `games.is_neutral_site` from the matched CBBD game
+  (through `games.espn_id` = `cbbd_games.espn_event_id`) for unplayed games of the
+  current season, both directions: CBBD saying home must be able to clear a promotion,
+  which the NatStat-only rule deliberately cannot do (it is promote-only).
+- **Played seasons stay as they are.** NatStat's flags for played games are measured
+  sound (2-10 disagreements a season out of ~6,200) and the game models train on them;
+  do not rewrite history from a second source without a parity check first.
+- **Trust check.** CBBD's future dates are stale about half the time they differ from
+  NatStat's; spot-check its future venues against ESPN's game summary before relying on
+  them, the way `cbbd_schedule` already confirms dates.
 
 ## 5. Shadow-run acceptance and retiring NatStat
 

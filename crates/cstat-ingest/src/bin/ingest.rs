@@ -259,7 +259,9 @@ enum Commands {
         no_compute: bool,
     },
 
-    /// Ingest ELO ratings from /elo endpoint.
+    /// Archive NatStat's per-game Elo log (`/elo`) into `team_elo_games`.
+    /// Nothing served reads it: the served Elo is the in-house rating
+    /// `compute` writes (`cstat_core::team_elo`, #522).
     Elo {
         #[arg(short, long, default_value_t = default_season())]
         year: i32,
@@ -1007,11 +1009,10 @@ enum Commands {
         #[arg(long)]
         also_compute: bool,
 
-        /// Skip the `/elo` ingest step. CSV exports don't include ELO ratings,
-        /// so we fetch them from the live API (~4 paginated calls per season,
-        /// trivial against the 500/hr budget). Pass `--no-elo` only for an
-        /// air-gapped load — otherwise leave it on so historical seasons land
-        /// with the same ELO coverage as the live `season` path.
+        /// Skip archiving NatStat's `/elo` log into `team_elo_games`. Nothing
+        /// served reads that archive since #522: the served Elo is computed
+        /// from our own games by `compute` (`--also-compute`, or the next
+        /// `compute` run), so skipping it loses no rating.
         #[arg(long)]
         no_elo: bool,
 
@@ -1320,7 +1321,7 @@ async fn main() -> Result<()> {
         Commands::Elo { year } => {
             let count =
                 cstat_ingest::ingest::elo::ingest_elo_ratings(&client, &db.pool, year).await?;
-            println!("Ingested {count} ELO ratings for {year}");
+            println!("Archived {count} NatStat Elo log rows for {year}");
         }
 
         Commands::Forecasts { year } => {
@@ -1423,10 +1424,13 @@ async fn main() -> Result<()> {
                 bootstrap_csv::bootstrap_from_csv_dir(&db.pool, year, &dir, with_pbp).await?;
             println!("{report}");
             if !no_elo {
-                info!(year, "fetching /elo for CSV-bootstrapped season");
+                info!(
+                    year,
+                    "archiving NatStat's /elo log for CSV-bootstrapped season"
+                );
                 let elo_count =
                     cstat_ingest::ingest::elo::ingest_elo_ratings(&client, &db.pool, year).await?;
-                println!("Ingested {elo_count} ELO ratings for {year}");
+                println!("Archived {elo_count} NatStat Elo log rows for {year}");
             }
             if also_compute {
                 info!(year, "running compute_all after CSV bootstrap");
