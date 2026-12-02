@@ -120,7 +120,7 @@ export function resolveAxes(p: PlayerSnapshot): ResolvedAxis[] {
       stat: 'Free Throws',
       blurb: 'Drawing fouls by attacking the basket.',
       pct: pc?.ft_rate_pct ?? null,
-      raw: ss?.ft_rate != null ? `${ss.ft_rate.toFixed(2)} FT rate` : null,
+      raw: ss?.ft_rate != null ? `${(ss.ft_rate * 100).toFixed(1)} FT rate` : null,
     },
     {
       stat: 'Rebounding',

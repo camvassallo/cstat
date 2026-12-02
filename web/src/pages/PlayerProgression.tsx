@@ -14,7 +14,7 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  ReferenceLine,
+  Legend,
 } from 'recharts';
 import {
   fetchPlayerProgression,
@@ -95,6 +95,8 @@ export default function PlayerProgression() {
       season: s.season,
       label: seasonLabel(s.season),
       campom: s.torvik_stats?.campom ?? null,
+      campom_o: s.torvik_stats?.campom_o ?? null,
+      campom_d: s.torvik_stats?.campom_d ?? null,
       projection: null as number | null,
       projection_lower: null as number | null,
       projection_upper: null as number | null,
@@ -117,6 +119,8 @@ export default function PlayerProgression() {
         season: data.trajectory.target_season,
         label: `${seasonLabel(data.trajectory.target_season)} (proj)`,
         campom: null,
+        campom_o: null,
+        campom_d: null,
         projection: data.trajectory.projected_mean,
         projection_lower: data.trajectory.projected_lower,
         projection_upper: data.trajectory.projected_upper,
@@ -135,11 +139,10 @@ export default function PlayerProgression() {
 
   // Pick a Y-domain that contains every rendered shape: actual CAM
   // points, projected mean, and the q10–q90 cone bounds. Always include
-  // y=0 so the D-I-average reference line is visible — without that the
-  // axis can drift for elites (e.g. min=12, max=20) and the dotted
-  // baseline ends up off-screen.
+  // y=0 (D-I average, by construction) so an elite's chart doesn't zoom into
+  // e.g. 12–20 and make small moves look large.
   const renderedCam = campomSeries.flatMap((r) =>
-    [r.campom, r.projection, r.projection_lower, r.projection_upper].filter(
+    [r.campom, r.campom_o, r.campom_d, r.projection, r.projection_lower, r.projection_upper].filter(
       (v): v is number => v != null,
     ),
   );
@@ -285,23 +288,6 @@ export default function PlayerProgression() {
                   return [v.toFixed(2), name];
                 }}
               />
-              {/* D-I average reference at y=0. CAM is centered such
-                  that 0 = league-average by construction; the Y-domain
-                  clamps already include 0 so the line is always
-                  visible. Dashed slate styling matches PlayerDetail's
-                  avg-PPG / avg-GameScore reference treatment. */}
-              <ReferenceLine
-                y={0}
-                stroke="#94a3b8"
-                strokeDasharray="4 4"
-                strokeOpacity={0.5}
-                label={{
-                  value: 'D-I Avg',
-                  fill: '#94a3b8',
-                  fontSize: 11,
-                  position: 'insideTopLeft',
-                }}
-              />
               {/* Projection cone: q10–q90 band widening from the latest
                   actual point (where lower = upper = current CAM, so it
                   starts as a vertex) out to the projected target season.
@@ -315,6 +301,7 @@ export default function PlayerProgression() {
                       : undefined
                   }
                   name="Projection range"
+                  legendType="none"
                   fill="#a78bfa"
                   fillOpacity={0.18}
                   stroke="none"
@@ -331,6 +318,26 @@ export default function PlayerProgression() {
                 dot={{ r: 4 }}
                 connectNulls
               />
+              {/* O/D halves, drawn thinner than CAM so the composite
+                  stays the headline line. No projection for the halves. */}
+              <Line
+                type="monotone"
+                dataKey="campom_o"
+                name="CAMO"
+                stroke="#f59e0b"
+                strokeWidth={1.5}
+                dot={{ r: 2.5 }}
+                connectNulls
+              />
+              <Line
+                type="monotone"
+                dataKey="campom_d"
+                name="CAMD"
+                stroke="#2dd4bf"
+                strokeWidth={1.5}
+                dot={{ r: 2.5 }}
+                connectNulls
+              />
               {data.trajectory && (
                 <Line
                   type="monotone"
@@ -342,6 +349,7 @@ export default function PlayerProgression() {
                   dot={{ r: 5 }}
                 />
               )}
+              <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={null} />
             </ComposedChart>
           </ResponsiveContainer>
           {/* Visible, not hover-only, for the one basis that answers a
@@ -360,63 +368,69 @@ export default function PlayerProgression() {
 
       {/* Stats by season — rows are stats, columns are seasons. Color
           coded by percentile where we have one; otherwise plain. */}
-      <div className="bg-gray-800 rounded-lg p-5 overflow-x-auto">
-        <h2 className="text-lg font-bold mb-3">Stats by season</h2>
-        <table className="text-sm w-full min-w-[600px]">
-          <thead className="text-gray-400 text-xs uppercase tracking-wide">
-            <tr className="border-b border-gray-700">
-              <th className="text-left py-2 pr-4 sticky left-0 bg-gray-800">Stat</th>
-              {seasonsAsc.map((s) => (
-                <th key={s.season} className="text-right py-2 px-3 whitespace-nowrap">
-                  <div>{seasonLabel(s.season)}</div>
-                  {s.team_name && (
-                    <div className="text-[10px] text-gray-500 normal-case font-normal">
-                      {s.team_name}
-                    </div>
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <StatRowGroup label="Volume" />
-            <StatRow label="GP" seasons={seasonsAsc} pick={(s) => s.season_stats?.games_played ?? null} decimals={0} />
-            <StatRow label="MPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.minutes_per_game ?? null} pctile={(s) => s.percentiles?.mpg_pct ?? null} />
-            <StatRow label="PPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.ppg ?? null} pctile={(s) => s.percentiles?.ppg_pct ?? null} />
-            <StatRow label="RPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.rpg ?? null} pctile={(s) => s.percentiles?.rpg_pct ?? null} />
-            <StatRow label="APG" seasons={seasonsAsc} pick={(s) => s.season_stats?.apg ?? null} pctile={(s) => s.percentiles?.apg_pct ?? null} />
-            <StatRow label="SPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.spg ?? null} pctile={(s) => s.percentiles?.spg_pct ?? null} />
-            <StatRow label="BPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.bpg ?? null} pctile={(s) => s.percentiles?.bpg_pct ?? null} />
-            <StatRow label="TOPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.topg ?? null} pctile={(s) => s.percentiles?.topg_pct ?? null} />
+      <div className="bg-gray-800 rounded-lg py-5">
+        <h2 className="text-lg font-bold mb-3 px-5">Stats by season</h2>
+        {/* The scroller spans the card's full width (no padding of its own),
+            so the sticky Stat column pins flush to the card edge and carries
+            the gutter as its own padding — padding on the scroller would let
+            the season columns slide visibly underneath it. */}
+        <div className="overflow-x-auto overscroll-x-contain">
+          <table className="text-sm w-full">
+            <thead className="text-gray-400 text-xs uppercase tracking-wide">
+              <tr className="border-b border-gray-700">
+                <th className={`text-left py-2 ${STICKY_CELL}`}>Stat</th>
+                {seasonsAsc.map((s) => (
+                  <th key={s.season} className="text-right py-2 px-3 last:pr-5 whitespace-nowrap">
+                    <div>{seasonLabel(s.season)}</div>
+                    {s.team_name && (
+                      <div className="text-[10px] text-gray-500 normal-case font-normal">
+                        {s.team_name}
+                      </div>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <StatRowGroup span={seasonsAsc.length} label="Volume" />
+              <StatRow label="GP" seasons={seasonsAsc} pick={(s) => s.season_stats?.games_played ?? null} decimals={0} />
+              <StatRow label="MPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.minutes_per_game ?? null} pctile={(s) => s.percentiles?.mpg_pct ?? null} />
+              <StatRow label="PPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.ppg ?? null} pctile={(s) => s.percentiles?.ppg_pct ?? null} />
+              <StatRow label="RPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.rpg ?? null} pctile={(s) => s.percentiles?.rpg_pct ?? null} />
+              <StatRow label="APG" seasons={seasonsAsc} pick={(s) => s.season_stats?.apg ?? null} pctile={(s) => s.percentiles?.apg_pct ?? null} />
+              <StatRow label="SPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.spg ?? null} pctile={(s) => s.percentiles?.spg_pct ?? null} />
+              <StatRow label="BPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.bpg ?? null} pctile={(s) => s.percentiles?.bpg_pct ?? null} />
+              <StatRow label="TOPG" seasons={seasonsAsc} pick={(s) => s.season_stats?.topg ?? null} pctile={(s) => s.percentiles?.topg_pct ?? null} />
 
-            <StatRowGroup label="Shooting" />
-            <StatRow label="FG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.fg_pct ?? null} fmt={fracPct} />
-            <StatRow label="3P%" seasons={seasonsAsc} pick={(s) => s.season_stats?.tp_pct ?? null} fmt={fracPct} />
-            <StatRow label="FT%" seasons={seasonsAsc} pick={(s) => s.season_stats?.ft_pct ?? null} fmt={fracPct} />
-            <StatRow label="eFG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.effective_fg_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.effective_fg_pct_pct ?? null} />
-            <StatRow label="TS%" seasons={seasonsAsc} pick={(s) => s.season_stats?.true_shooting_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.true_shooting_pct_pct ?? null} />
+              <StatRowGroup span={seasonsAsc.length} label="Shooting" />
+              <StatRow label="FG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.fg_pct ?? null} fmt={fracPct} />
+              <StatRow label="3P%" seasons={seasonsAsc} pick={(s) => s.season_stats?.tp_pct ?? null} fmt={fracPct} />
+              <StatRow label="FT%" seasons={seasonsAsc} pick={(s) => s.season_stats?.ft_pct ?? null} fmt={fracPct} />
+              <StatRow label="eFG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.effective_fg_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.effective_fg_pct_pct ?? null} />
+              <StatRow label="TS%" seasons={seasonsAsc} pick={(s) => s.season_stats?.true_shooting_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.true_shooting_pct_pct ?? null} />
 
-            <StatRowGroup label="Rates" />
-            <StatRow label="USG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.usage_rate ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.usage_rate_pct ?? null} />
-            <StatRow label="AST%" seasons={seasonsAsc} pick={(s) => s.season_stats?.ast_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.ast_pct_pct ?? null} />
-            <StatRow label="TOV%" seasons={seasonsAsc} pick={(s) => s.season_stats?.tov_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.tov_pct_pct ?? null} />
-            <StatRow label="OR%" seasons={seasonsAsc} pick={(s) => s.season_stats?.orb_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.orb_pct_pct ?? null} />
-            <StatRow label="DR%" seasons={seasonsAsc} pick={(s) => s.season_stats?.drb_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.drb_pct_pct ?? null} />
-            <StatRow label="STL%" seasons={seasonsAsc} pick={(s) => s.season_stats?.stl_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.stl_pct_pct ?? null} />
-            <StatRow label="BLK%" seasons={seasonsAsc} pick={(s) => s.season_stats?.blk_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.blk_pct_pct ?? null} />
-            <StatRow label="FT Rate" seasons={seasonsAsc} pick={(s) => s.season_stats?.ft_rate ?? null} decimals={2} pctile={(s) => s.percentiles?.ft_rate_pct ?? null} />
+              <StatRowGroup span={seasonsAsc.length} label="Rates" />
+              <StatRow label="USG%" seasons={seasonsAsc} pick={(s) => s.season_stats?.usage_rate ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.usage_rate_pct ?? null} />
+              <StatRow label="AST%" seasons={seasonsAsc} pick={(s) => s.season_stats?.ast_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.ast_pct_pct ?? null} />
+              <StatRow label="TOV%" seasons={seasonsAsc} pick={(s) => s.season_stats?.tov_pct ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.tov_pct_pct ?? null} />
+              <StatRow label="OR%" seasons={seasonsAsc} pick={(s) => s.season_stats?.orb_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.orb_pct_pct ?? null} />
+              <StatRow label="DR%" seasons={seasonsAsc} pick={(s) => s.season_stats?.drb_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.drb_pct_pct ?? null} />
+              <StatRow label="STL%" seasons={seasonsAsc} pick={(s) => s.season_stats?.stl_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.stl_pct_pct ?? null} />
+              <StatRow label="BLK%" seasons={seasonsAsc} pick={(s) => s.season_stats?.blk_pct ?? null} fmt={pointPct} pctile={(s) => s.percentiles?.blk_pct_pct ?? null} />
+              <StatRow label="FT Rate" seasons={seasonsAsc} pick={(s) => s.season_stats?.ft_rate ?? null} fmt={fracPct} pctile={(s) => s.percentiles?.ft_rate_pct ?? null} />
 
-            <StatRowGroup label="Impact" />
-            <StatRow label="ORTG" seasons={seasonsAsc} pick={(s) => s.season_stats?.offensive_rating ?? null} />
-            <StatRow label="DRTG" seasons={seasonsAsc} pick={(s) => s.season_stats?.defensive_rating ?? null} />
-            <StatRow label="Net" seasons={seasonsAsc} pick={(s) => s.season_stats?.net_rating ?? null} signed />
-            <StatRow label="CAM" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom ?? null} pctile={(s) => s.torvik_stats?.campom_pct ?? null} signed />
-            {/* O/D halves (envelope-gated server-side; no percentile companion,
-                so shaded by the CAM-half gradient instead). */}
-            <StatRow label="CAMO" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom_o ?? null} signed colorFor={(v) => (v != null ? camHalfColor(v, 'o') : undefined)} />
-            <StatRow label="CAMD" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom_d ?? null} signed colorFor={(v) => (v != null ? camHalfColor(v, 'd') : undefined)} />
-          </tbody>
-        </table>
+              <StatRowGroup span={seasonsAsc.length} label="Impact" />
+              <StatRow label="ORTG" seasons={seasonsAsc} pick={(s) => s.season_stats?.offensive_rating ?? null} />
+              <StatRow label="DRTG" seasons={seasonsAsc} pick={(s) => s.season_stats?.defensive_rating ?? null} />
+              <StatRow label="Net" seasons={seasonsAsc} pick={(s) => s.season_stats?.net_rating ?? null} signed />
+              <StatRow label="CAM" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom ?? null} pctile={(s) => s.torvik_stats?.campom_pct ?? null} signed />
+              {/* O/D halves (envelope-gated server-side; no percentile companion,
+                  so shaded by the CAM-half gradient instead). */}
+              <StatRow label="CAMO" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom_o ?? null} signed colorFor={(v) => (v != null ? camHalfColor(v, 'o') : undefined)} />
+              <StatRow label="CAMD" seasons={seasonsAsc} pick={(s) => s.torvik_stats?.campom_d ?? null} signed colorFor={(v) => (v != null ? camHalfColor(v, 'd') : undefined)} />
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Per-season cards: radar + shot diet */}
@@ -434,12 +448,21 @@ export default function PlayerProgression() {
 
 // ─── Subcomponents ─────────────────────────────────────────────────────
 
-function StatRowGroup({ label }: { label: string }) {
+// The Stat column pins to the left edge while the season columns scroll
+// under it. z-10 keeps it above the positioned-less value cells, and the
+// right shadow marks the seam once something is scrolled beneath it.
+const STICKY_CELL =
+  'sticky left-0 z-10 pl-5 pr-3 whitespace-nowrap bg-gray-800 shadow-[1px_0_0_0_rgb(55_65_81)]';
+
+function StatRowGroup({ label, span }: { label: string; span: number }) {
+  // Only the label cell is sticky: a sticky cell spanning every column is as
+  // wide as the table and has nowhere to stick.
   return (
     <tr className="border-t border-gray-700">
-      <td colSpan={99} className="text-xs uppercase tracking-wide text-gray-500 pt-3 pb-1 sticky left-0 bg-gray-800">
+      <td className={`text-xs uppercase tracking-wide text-gray-500 pt-3 pb-1 ${STICKY_CELL}`}>
         {label}
       </td>
+      <td colSpan={span} />
     </tr>
   );
 }
@@ -473,14 +496,17 @@ function StatRow({
     return v.toFixed(decimals);
   };
   return (
-    <tr className="hover:bg-gray-700/30">
-      <td className="text-left py-1 pr-4 text-gray-400 sticky left-0 bg-gray-800">{label}</td>
+    <tr className="group hover:bg-gray-700/30">
+      {/* The sticky cell must stay opaque so values scroll under it, so it
+          can't take the row's translucent tint. Mixing the same 30% of
+          gray-700 over gray-800 gives the identical color, opaque. */}
+      <td className={`text-left py-1 text-gray-400 group-hover:bg-[color-mix(in_srgb,var(--color-gray-700)_30%,var(--color-gray-800))] ${STICKY_CELL}`}>{label}</td>
       {seasons.map((s) => {
         const value = pick(s);
         const pct = pctile?.(s) ?? null;
         const color = colorFor ? colorFor(value) : pct != null ? pctileTextColor(pct) : undefined;
         return (
-          <td key={s.season} className="text-right py-1 px-3 font-mono tabular-nums" style={color ? { color } : undefined}>
+          <td key={s.season} className="text-right py-1 px-3 last:pr-5 font-mono tabular-nums whitespace-nowrap" style={color ? { color } : undefined}>
             {formatValue(value)}
           </td>
         );
