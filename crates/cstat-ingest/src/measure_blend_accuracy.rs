@@ -48,11 +48,17 @@
 //!    the preseason leg looks somewhat better than it will live, biasing the
 //!    weight **up**. The two caveats push in opposite directions.
 //!  - Needs `compute-projections --years …` to have run for each season.
-//!  - **Completed-game path only.** The model leg replayed here is the
-//!    `BlendClock::AsOf` one. Unplayed games blend on `BlendClock::Live` over
-//!    the prod bundle and that morning's season-aggregate tables, which this
-//!    replay cannot reconstruct; the fitted constants are applied there by
-//!    inference.
+//!  - **By default the model leg is the served pit bundle, which trained on
+//!    every past season replayed here** (#468), so it is in-sample on top of
+//!    the #274 caveat above, and a fit that leans on it is optimistic.
+//!    `--heldout` scores each such season with the walk-forward bundle in
+//!    `training/models/heldout/` that never saw it, the same routing the
+//!    `game-projections` sweep uses; the first trained-on season has no
+//!    earlier season to train on and is dropped. The season being played is
+//!    served either way. Use `--heldout` for any fit that will be shipped.
+//!  - The replayed leg is the `BlendClock::AsOf` one, which since #514 is also
+//!    what an unplayed game is served on in-season (`projection::default_cutoff`),
+//!    so the fitted constants apply to the live path directly.
 
 use anyhow::{Context, Result};
 use chrono::NaiveDate;
@@ -60,10 +66,11 @@ use sqlx::PgPool;
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
+use cstat_core::heldout::{ModelRouter, SeasonModel};
 use cstat_core::inference::Predictor;
 use cstat_core::projection::{
-    PRESEASON_HCA, PRESEASON_SLOPE, fetch_preseason_adj_em_map, games_through, played_game_dates,
-    prediction_prior_weight,
+    GameModels, PRESEASON_HCA, PRESEASON_SLOPE, fetch_preseason_adj_em_map, games_through,
+    played_game_dates, prediction_prior_weight,
 };
 
 /// Games scored: the whole season from the Nov 1 open, because the served weight
@@ -151,6 +158,8 @@ struct GamePred {
     pit_margin: f64,
     /// `home_adjem − away_adjem` (no scale, no HCA).
     pre_diff: f64,
+    /// So the dump joins to `backtest-picks --out` and the stored projections.
+    game_id: Uuid,
 }
 
 impl GamePred {
@@ -278,7 +287,27 @@ fn best(games: &[&GamePred], leg: Option<(f64, f64)>) -> Schedule {
 }
 
 /// Replay one season's early window, returning the per-game legs.
-async fn analyze_season(pool: &PgPool, predictor: &Predictor, year: i32) -> Result<Vec<GamePred>> {
+async fn analyze_season(
+    pool: &PgPool,
+    predictor: &Predictor,
+    router: Option<&ModelRouter>,
+    year: i32,
+) -> Result<Vec<GamePred>> {
+    let models = match router.map(|r| r.route(year)).transpose() {
+        Err(why) => anyhow::bail!(why),
+        Ok(None | Some(SeasonModel::FullFit)) => GameModels::Served {
+            predictor,
+            is_pit: true,
+        },
+        Ok(Some(SeasonModel::HeldOut(bundle))) => GameModels::HeldOut(bundle),
+        Ok(Some(SeasonModel::NoEarlierSeason)) => {
+            println!(
+                "  {year}: skipped, the first season the game models trained on has no \
+                 earlier season for a held-out model"
+            );
+            return Ok(Vec::new());
+        }
+    };
     // The served anchors, so a thin team on its fallback is scored as it plays.
     let proj: HashMap<Uuid, f64> = fetch_preseason_adj_em_map(pool, year)
         .await
@@ -312,7 +341,7 @@ async fn analyze_season(pool: &PgPool, predictor: &Predictor, year: i32) -> Resu
         anyhow::bail!("no completed games for season {year} — pick a played season.");
     }
 
-    let legs = crate::game_projections::model_legs(pool, predictor, year, through).await?;
+    let legs = crate::game_projections::model_legs(pool, models, year, through).await?;
     let played = played_game_dates(pool, year)
         .await
         .context("fetch played dates")?;
@@ -331,6 +360,7 @@ async fn analyze_season(pool: &PgPool, predictor: &Predictor, year: i32) -> Resu
                 actual: (g.home_score - g.away_score) as f64,
                 pit_margin: pit as f64,
                 pre_diff,
+                game_id: g.id,
             })
         })
         .collect();
@@ -433,12 +463,12 @@ fn print_week_table(games: &[&GamePred], s: &Schedule) {
 fn write_dump(path: &std::path::Path, games: &[GamePred]) -> Result<()> {
     use std::fmt::Write as _;
     let mut out = String::from(
-        "season,day_offset,is_neutral,actual,pit_margin,pre_diff,home_games,away_games\n",
+        "season,day_offset,is_neutral,actual,pit_margin,pre_diff,home_games,away_games,game_id\n",
     );
     for g in games {
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{}",
             g.season,
             g.day_offset,
             g.is_neutral,
@@ -446,7 +476,8 @@ fn write_dump(path: &std::path::Path, games: &[GamePred]) -> Result<()> {
             g.pit_margin,
             g.pre_diff,
             g.home_games,
-            g.away_games
+            g.away_games,
+            g.game_id
         );
     }
     std::fs::write(path, out).with_context(|| format!("writing {}", path.display()))
@@ -470,6 +501,7 @@ async fn calibratable_seasons(pool: &PgPool) -> Result<Vec<i32>> {
 pub async fn run(
     pool: &PgPool,
     predictor: &Predictor,
+    router: Option<&ModelRouter>,
     years: &[i32],
     dump: Option<&std::path::Path>,
 ) -> Result<()> {
@@ -495,7 +527,7 @@ pub async fn run(
 
     let mut pooled: Vec<GamePred> = Vec::new();
     for &y in years {
-        pooled.extend(analyze_season(pool, predictor, y).await?);
+        pooled.extend(analyze_season(pool, predictor, router, y).await?);
     }
     if let Some(path) = dump {
         write_dump(path, &pooled)?;
@@ -681,9 +713,20 @@ pub async fn run(
         cur.slope, cur.hca, cur.w_max, cur.end_day
     );
     println!(
-        "  Scope: completed-game (as-of) path only; unplayed games blend over the live model \
-         leg, which this replay cannot reconstruct."
+        "  Scope: the as-of model leg, which since #514 is also the in-season path for unplayed \
+         games."
     );
+    if router.is_some() {
+        println!(
+            "  Model leg: walk-forward bundles for seasons the game models trained on (#468), \
+             the served bundle for the season being played."
+        );
+    } else {
+        println!(
+            "  Model leg: the served pit bundle, in-sample on every past season replayed (#468). \
+             Re-run with --heldout before shipping a fit."
+        );
+    }
     println!(
         "  Caveats: the model leg's non-CamPom features are season aggregates (#274), which \
          flatters it early and biases the fitted preseason weight down; historical preseason \

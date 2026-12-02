@@ -3578,6 +3578,10 @@ pub const CBBD_FETCH_DEADLINE: std::time::Duration = std::time::Duration::from_s
 /// budget it is expected to use.
 pub const GAP_FILL_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// The CBBD schedule refresh's bound: a handful of `/games` calls that
+/// normally take seconds, and one transaction of local writes.
+pub const CBBD_SCHEDULE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(180);
+
 /// How many days back the nightly's gap-fill reaches: longer than the shadow
 /// window, so a game skipped one night (a player not yet mapped) is retried
 /// from the shadow rows already stored. It reads local tables only, so the
@@ -3703,6 +3707,20 @@ pub async fn cbbd_box_block(pool: &PgPool, ledger: &RunLedger<'_>) -> CbbdBlockO
                 .await;
         }
     }
+    // The schedule after the box scores: it is not what compute is waiting
+    // for, and it runs under its own bound rather than the fetch deadline, so
+    // a slow `/games` costs the schedule a night, never the box scores.
+    let t0 = Utc::now();
+    if tokio::time::timeout(CBBD_SCHEDULE_DEADLINE, cbbd_schedule_step(pool, ledger))
+        .await
+        .is_err()
+    {
+        let msg = format!("abandoned after {}s", CBBD_SCHEDULE_DEADLINE.as_secs());
+        warn!("cbbd_schedule {msg}; continuing to compute");
+        ledger
+            .record("cbbd_schedule", StepStatus::Failed, None, t0, Some(&msg))
+            .await;
+    }
     if crate::simulated_today().is_none() {
         let to = crate::today_eastern() - chrono::Duration::days(1);
         let from = to - chrono::Duration::days(CBBD_SHADOW_DAYS - 1);
@@ -3745,6 +3763,63 @@ async fn within_deadline<T>(
         .record(step, StepStatus::Failed, None, t0, Some(&msg))
         .await;
     None
+}
+
+/// Refresh the season's unplayed games from CBBD (`cstat-ingest
+/// cbbd-schedule`, #521): create the games NatStat has not listed, move or
+/// prune the ones this created, correct NatStat's wrong dates, report other
+/// date disagreements, and remove excluded games, so a NatStat outage does
+/// not freeze the schedule.
+/// Best-effort and never served-critical: a failure is a ledger row, and the
+/// schedule stays as it was. Skipped without `CBBD_API_KEY`.
+pub async fn cbbd_schedule_step(pool: &PgPool, ledger: &RunLedger<'_>) {
+    let t0 = Utc::now();
+    if crate::simulated_today().is_some() {
+        ledger
+            .record(
+                "cbbd_schedule",
+                StepStatus::Skipped,
+                None,
+                t0,
+                Some("simulated clock"),
+            )
+            .await;
+        return;
+    }
+    let Some(client) = crate::cbbd::CbbdClient::from_env(pool.clone()) else {
+        ledger
+            .record(
+                "cbbd_schedule",
+                StepStatus::Skipped,
+                None,
+                t0,
+                Some("CBBD_API_KEY unset"),
+            )
+            .await;
+        return;
+    };
+    let season = crate::current_natstat_season();
+    match crate::cbbd_schedule::run(pool, &client, season, crate::today_eastern(), false).await {
+        Ok(r) => {
+            ledger
+                .record_with_notes(
+                    "cbbd_schedule",
+                    StepStatus::Ok,
+                    Some(r.written() as i64),
+                    t0,
+                    None,
+                    Some(&r.notes()),
+                )
+                .await;
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            warn!(error = %msg, "CBBD schedule refresh failed; continuing");
+            ledger
+                .record("cbbd_schedule", StepStatus::Failed, None, t0, Some(&msg))
+                .await;
+        }
+    }
 }
 
 /// Fill the box scores NatStat is missing, and the final scores it left

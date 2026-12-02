@@ -56,7 +56,7 @@ from sklearn.model_selection import KFold
 
 from export_onnx import canonical_opset_order
 from walk_forward import WALK_FROM, loso_on_same_rows, regression_walk_forward
-from db import canonical_frame_order, get_engine
+from db import canonical_frame_order, get_engine, in_progress_seasons
 from provenance import input_provenance
 from recruit_features import RECRUIT_FEATURE_NAMES, derive_recruit_features
 
@@ -145,6 +145,13 @@ JOIN LATERAL (
     SELECT * FROM torvik_player_stats x
     WHERE x.player_id = r.cstat_player_id
       AND x.season = r.year + 1
+      -- A freshman season still being played is not a target (see the same
+      -- guard in train_trajectory_model.py): a few games of CAM shrunk by
+      -- GP/(GP+8). Any game not Final, as `compute::season_in_progress`.
+      AND NOT EXISTS (
+          SELECT 1 FROM games g
+           WHERE g.season = x.season AND g.status IS DISTINCT FROM 'Final'
+      )
     ORDER BY x.torvik_pid
     LIMIT 1
 ) t ON TRUE
@@ -192,6 +199,9 @@ def build_dataset() -> pd.DataFrame:
     engine = get_engine()
     df = canonical_frame_order(pd.read_sql(PAIRED_QUERY, engine))
     print(f"Loaded {len(df):,} qualified freshman rows.")
+    skipped = in_progress_seasons(engine)
+    if skipped:
+        print(f"  skipped freshman target season(s) {skipped}: games not Final yet (season in progress)")
 
     df = derive_recruit_features(df, prior_season_col="s_n")
 

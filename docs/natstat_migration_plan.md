@@ -568,15 +568,11 @@ migration 078):
   person (Cameron Boozer / Zameron Boozer); where two real people are variants of one
   line, the uniqueness rule pairs neither.
 
+**A schedule from CBBD (#521): built** (`crates/cstat-ingest/src/cbbd_schedule.rs`, the nightly's `cbbd_schedule` step after `gap_fill`, `cstat-ingest cbbd-schedule`). CBBD's `/games` from today to the season's end, matched to our games by ESPN event or, for NatStat games not tied to their event yet, by the same two teams within a week. A scheduled game on no game of ours is created with the `espn:` placeholder under the gap-fill's creation rules; games it created follow CBBD's date and are pruned when CBBD postpones or drops them. A NatStat game is never deleted; when NatStat has it a day or so off ESPN's date (four such games in Dec 1-21 on the live site, each one day off at the same tip time), it moves to CBBD's date under strict conditions, only when ESPN's own date for the event agrees (CBBD's future dates are stale about half the time they differ from NatStat's: 23 of 45 on 2026-12-01), and is marked `games.date_source` (migration 081) so NatStat's refresh keeps it; any other disagreement is reported. NatStat's refresh no longer prunes created games and adopts them when it lists them. `data/excluded_games.json` takes an `espn_id` key, both refreshes delete listed games by either key, and the gap-fill never creates a listed event, so an exclusion no longer waits on NatStat. On the local 2027 data, every one of 4,565 future games fed back as a CBBD listing matched (none created, no false date disagreement), and with every 90th game removed from ours, all 51 were recreated and none held back; with every 50th listing shifted a day, 91 of 92 NatStat games moved to it, the other refused because a team already played that day, and no unshifted game moved. Not covered: a non-D1 opponent's game (a side CBBD's team list has no ESPN id of ours for) is not created, and a NatStat date more than three days off is reported, not moved.
+
 **Not done (later slices of step 5):**
 
 - **The precedence flip** above, after §5.
-- **Moving the exclusion check to `espn_id`**: `data/excluded_games.json` is keyed on
-  NatStat ids, so a created game is never checked against it. Creation needs both
-  sides D1, which keeps out the non-D1 exhibitions most entries are, but a D1 game
-  on the list could still be created.
-- **A schedule from CBBD**: future games still come from NatStat's
-  `schedule_refresh`; an outage freezes the schedule (not the results).
 - **Class year and roster metadata for created players** (§4.6): they carry name,
   team and ESPN id only, like a NatStat box-created player, until their Torvik row
   links (below), which fills class year and height where they have none. Position

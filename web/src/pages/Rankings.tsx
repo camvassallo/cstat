@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
+import { HIGH_FIRST, LOW_FIRST } from '../components/tableSort';
 import { fetchTeamRankings, type TeamRanking } from '../api/client';
 import { conferenceLabel, conferenceSearchText } from '../lib/conferences';
+import { recordOrder } from '../lib/conferenceTable';
 import { gridTheme } from '../theme';
 import { TableToolbar, TableSearchInput } from '../components/TableToolbar';
 import { ScoreTicker } from '../components/ScoreTicker';
@@ -137,6 +139,7 @@ function buildColumns(
     {
       field: 'rank',
       headerName: 'Rk',
+      sortingOrder: LOW_FIRST,
       width: 64,
       pinned: 'left',
       wrapHeaderText: false,
@@ -144,6 +147,7 @@ function buildColumns(
     {
       field: 'name',
       headerName: 'Team',
+      sortingOrder: LOW_FIRST,
       width: isMobile ? 134 : 150,
       pinned: 'left',
       // Let long team names wrap onto a second line on mobile rather than
@@ -162,6 +166,7 @@ function buildColumns(
     {
       field: 'conference',
       headerName: 'Conf',
+      sortingOrder: LOW_FIRST,
       ...flexCol(100, 96),
       // Full conference names; the longest ("Missouri Valley") wraps onto a
       // second line at the 48px row height rather than widening the column.
@@ -188,7 +193,9 @@ function buildColumns(
       headerName: 'Record',
       ...flexCol(80),
       valueGetter: (p) => (p.data ? `${p.data.wins}-${p.data.losses}` : ''),
-      sortable: false,
+      // Sorts by win rate (ties: more wins, then fewer losses), not the text.
+      comparator: (_a, _b, na, nb) =>
+        na.data && nb.data ? recordOrder(na.data, nb.data) : 0,
     },
     {
       field: 'adj_efficiency_margin',
@@ -217,6 +224,7 @@ function buildColumns(
     {
       field: 'adj_defense',
       headerName: 'AdjD',
+      sortingOrder: LOW_FIRST,
       ...flexCol(80),
       cellRenderer: (p: { data: TeamRanking }) =>
         p.data && <RankedCell value={p.data.adj_defense} rank={p.data.adj_defense_rank} format={(v) => fmt(v)} totalTeams={totalTeams} />,
@@ -260,6 +268,7 @@ function buildColumns(
     {
       field: 'turnover_pct',
       headerName: 'TOV%',
+      sortingOrder: LOW_FIRST,
       ...flexCol(90),
       cellRenderer: (p: { data: TeamRanking }) =>
         p.data && <RankedCell value={p.data.turnover_pct} rank={p.data.turnover_pct_rank} format={pct} totalTeams={totalTeams} />,
@@ -285,6 +294,7 @@ function buildColumns(
     {
       field: 'opp_effective_fg_pct',
       headerName: 'OpFG%',
+      sortingOrder: LOW_FIRST,
       ...flexCol(95, 75),
       headerStyle: CATEGORY_DIVIDER_STYLE,
       cellStyle: CATEGORY_DIVIDER_STYLE,
@@ -310,6 +320,7 @@ function buildColumns(
     {
       field: 'opp_ft_rate',
       headerName: 'OpFTR',
+      sortingOrder: LOW_FIRST,
       ...flexCol(90),
       headerTooltip: 'Opponent FT Rate — defense avoids fouling; lower = better',
       cellRenderer: (p: { data: TeamRanking }) =>
@@ -492,6 +503,7 @@ export default function Rankings() {
           quickFilterText={search}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
             // Wrap header text instead of clipping with ellipsis. Critical on

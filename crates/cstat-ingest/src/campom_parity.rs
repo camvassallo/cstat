@@ -146,16 +146,36 @@ type ComputedRow = (
 );
 
 async fn load_computed(pool: &PgPool, season: i32) -> Result<HashMap<i32, Computed>> {
+    // The reference predates the availability correction (#414,
+    // `CAMPOM_AVAILABILITY_FLOOR`), which divides the minutes factor by
+    // sqrt(max(GP / team games, floor)). Multiplying it back out of the four
+    // columns that carry the factor keeps this a check of everything else; a
+    // player who played every game has a scale of exactly 1.
     let rows: Vec<ComputedRow> = sqlx::query_as(
-        "SELECT torvik_pid,
-                min_factor, mp_factor, gp_weight,
+        "WITH team_games AS (
+             SELECT team_name, MAX(games_played)::float8 AS games
+               FROM torvik_player_stats
+              WHERE season = $1 AND games_played > 0
+              GROUP BY team_name
+         ),
+         scaled AS (
+             SELECT t.*,
+                    COALESCE(sqrt(greatest(least(t.games_played / tg.games, 1.0), $2)), 1.0)
+                        AS avail_scale
+               FROM torvik_player_stats t
+               LEFT JOIN team_games tg ON tg.team_name = t.team_name
+              WHERE t.season = $1
+         )
+         SELECT torvik_pid,
+                min_factor, mp_factor * avail_scale, gp_weight,
                 adj_gbpm, conf_sos, sos_adj, adj_gbpm_sos,
-                cam_gbpm, cam_gbpm_v2, cam_gbpm_v3,
+                cam_gbpm * avail_scale, cam_gbpm_v2 * avail_scale,
+                cam_gbpm_v3 * avail_scale,
                 min_adj_gbpm, min_adj_gbpm_v2, min_adj_gbpm_v3
-           FROM torvik_player_stats
-          WHERE season = $1",
+           FROM scaled",
     )
     .bind(season)
+    .bind(cstat_core::compute::CAMPOM_AVAILABILITY_FLOOR)
     .fetch_all(pool)
     .await?;
 

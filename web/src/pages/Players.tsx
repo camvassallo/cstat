@@ -6,7 +6,7 @@ import { fetchPlayers, type PlayerRow } from '../api/client';
 import { conferenceLabel } from '../lib/conferences';
 import { gridTheme } from '../theme';
 import { camTier, camTierColor, camTitle, camHalfColor } from '../components/cam';
-import { agNullsBottom } from '../components/tableSort';
+import { agNullsBottom, HIGH_FIRST, LOW_FIRST } from '../components/tableSort';
 import { classColor, CLASS_ORDER, provisionalMeta } from '../components/archetypeColors';
 import ArchetypeFilter from '../components/ArchetypeFilter';
 import { useArchetypeFilter } from '../components/useArchetypeFilter';
@@ -124,6 +124,7 @@ function buildColumns(
     {
       field: 'name',
       headerName: 'Player',
+      sortingOrder: LOW_FIRST,
       // Desktop: a roomy single-line column so full names ("Olusegun-Kupono
       // Aderoju") render without wrapping or clipping. Mobile: deliberately
       // tight so the pinned identity block doesn't crowd out the stat columns —
@@ -148,6 +149,7 @@ function buildColumns(
     {
       field: 'team_name',
       headerName: 'Team',
+      sortingOrder: LOW_FIRST,
       width: 138,
       wrapText: true,
       cellRenderer: (p: { value: string | null; data?: PlayerRow }) => {
@@ -230,7 +232,7 @@ function buildColumns(
       width: 120,
       sort: 'desc',
       // First click sorts best-first, matching CAMO/CAMD.
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomCellRenderer,
       headerStyle: CATEGORY_DIVIDER_STYLE,
@@ -243,7 +245,7 @@ function buildColumns(
         "CAM's offensive half (O + D = CAM, same per-100 scale). Hidden where the decomposition is numerically unstable (±30 sanity envelope).",
       width: 70,
       // First click sorts best-first (higher = better), matching CAM.
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomHalfRenderer('o'),
     },
@@ -253,7 +255,7 @@ function buildColumns(
       headerTooltip:
         "CAM's defensive half — positive is GOOD (defensive value added; O + D = CAM). Hidden where the decomposition is numerically unstable.",
       width: 70,
-      sortingOrder: ['desc', 'asc', null],
+      sortingOrder: HIGH_FIRST,
       comparator: agNullsBottom,
       cellRenderer: campomHalfRenderer('d'),
     },
@@ -286,7 +288,7 @@ function buildColumns(
     { field: 'apg', headerName: 'APG', width: 70, valueFormatter: (p) => fmt(p.value), cellStyle: gradientCellStyle('apg_pct') },
     { field: 'spg', headerName: 'SPG', width: 70, valueFormatter: (p) => fmt(p.value), cellStyle: gradientCellStyle('spg_pct') },
     { field: 'bpg', headerName: 'BPG', width: 70, valueFormatter: (p) => fmt(p.value), cellStyle: gradientCellStyle('bpg_pct') },
-    { field: 'topg', headerName: 'TOPG', width: 75, valueFormatter: (p) => fmt(p.value), cellStyle: gradientCellStyle('topg_pct') },
+    { field: 'topg', headerName: 'TOPG', width: 75, sortingOrder: LOW_FIRST, valueFormatter: (p) => fmt(p.value), cellStyle: gradientCellStyle('topg_pct') },
   ];
 
   // Rate stats — display as bare percent numbers (unit lives in the header).
@@ -297,7 +299,7 @@ function buildColumns(
       headerTooltip: 'Assist rate',
       headerStyle: CATEGORY_DIVIDER_STYLE, cellStyle: gradientCellStyle('ast_pct_pct', true),
     },
-    { field: 'tov_pct', headerName: 'TOV%', width: 80, valueFormatter: (p) => fracPct(p.value), headerTooltip: 'Turnover rate', cellStyle: gradientCellStyle('tov_pct_pct') },
+    { field: 'tov_pct', headerName: 'TOV%', width: 80, sortingOrder: LOW_FIRST, valueFormatter: (p) => fracPct(p.value), headerTooltip: 'Turnover rate', cellStyle: gradientCellStyle('tov_pct_pct') },
     { field: 'orb_pct', headerName: 'ORB%', width: 80, valueFormatter: (p) => pointPct(p.value), headerTooltip: 'Offensive rebound rate', cellStyle: gradientCellStyle('orb_pct_pct') },
     { field: 'drb_pct', headerName: 'DRB%', width: 80, valueFormatter: (p) => pointPct(p.value), headerTooltip: 'Defensive rebound rate', cellStyle: gradientCellStyle('drb_pct_pct') },
     { field: 'stl_pct', headerName: 'STL%', width: 80, valueFormatter: (p) => pointPct(p.value), headerTooltip: 'Steal rate', cellStyle: gradientCellStyle('stl_pct_pct') },
@@ -660,6 +662,7 @@ export default function Players() {
           quickFilterText={searchInput}
           defaultColDef={{
             sortable: true,
+            sortingOrder: HIGH_FIRST,
             resizable: true,
             suppressMovable: true,
             // Wrap header text rather than clipping. Header labels like

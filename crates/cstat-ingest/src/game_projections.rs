@@ -544,13 +544,13 @@ pub struct ModelLegs {
 /// rows the nightly writes, so the tool calibrates against the leg that is
 /// actually served on the completed-game path. Nothing is written.
 ///
-/// Always the served models, including for a season they were trained on,
-/// where the stored rows now come from a walk-forward bundle instead (#468).
-/// The leg measured here is the live one, which is what the blend constants
-/// are applied to.
+/// `models` is the caller's choice. The served pit models are the leg the
+/// blend constants are applied to live, but for a season they were trained on
+/// they have already seen the result, which flatters the leg; a walk-forward
+/// bundle from [`ModelRouter`] has not (#468).
 pub async fn model_legs(
     pool: &PgPool,
-    predictor: &Predictor,
+    models: GameModels<'_>,
     season: i32,
     through: NaiveDate,
 ) -> Result<ModelLegs> {
@@ -568,12 +568,8 @@ pub async fn model_legs(
         fetch_failures: stats_failed,
     };
     for (&cutoff, day) in &by_cutoff {
-        let served = GameModels::Served {
-            predictor,
-            is_pit: true,
-        };
         let (legs, roster_failed) =
-            explain_cutoff(pool, served, &cache, season, cutoff, day).await?;
+            explain_cutoff(pool, models, &cache, season, cutoff, day).await?;
         out.fetch_failures += roster_failed;
         for (g, leg) in day.iter().zip(legs) {
             match leg {

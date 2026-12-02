@@ -235,3 +235,108 @@ async fn a_finished_season_has_no_rating_and_a_rating_is_well_formed() {
     .unwrap();
     assert_eq!(off_curve, 0, "the prior weight is off its curve");
 }
+
+/// The implied role is computed in SQL by the CAM rating and in Rust by
+/// `cam_implied_role`, which the unit tests cover. Both come from one set of
+/// constants, and this checks the SQL expression returns the same numbers.
+#[tokio::test]
+#[ignore]
+async fn the_implied_role_sql_matches_the_rust_curve() {
+    use cstat_core::compute::{
+        CAM_IMPLIED_ROLE_FLOOR, CAM_IMPLIED_ROLE_FRESHMAN, CAM_IMPLIED_ROLE_RETURNER,
+        cam_implied_role, cam_implied_role_sql,
+    };
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    let sql = format!(
+        "SELECT ({})::float8 FROM (SELECT $4::float8 AS prior, $5::bool AS freshman,
+                                          $6::float8 AS last_mf) x",
+        cam_implied_role_sql("$1", "$2", "$3")
+    );
+    for prior in [-12.0, -3.5, -0.1, 0.0, 0.4, 4.0, 9.5, 16.0] {
+        for (freshman, last) in [
+            (true, None),
+            (false, None),
+            (false, Some(0.3)),
+            (false, Some(1.4)),
+        ] {
+            let got: Option<f64> = sqlx::query_scalar(&sql)
+                .bind(&CAM_IMPLIED_ROLE_FRESHMAN[..])
+                .bind(&CAM_IMPLIED_ROLE_RETURNER[..])
+                .bind(CAM_IMPLIED_ROLE_FLOOR)
+                .bind(prior)
+                .bind(freshman)
+                .bind(last)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let want = cam_implied_role(prior, freshman, last);
+            match (got, want) {
+                (None, None) => {}
+                (Some(g), Some(w)) => assert!(
+                    (g - w).abs() < 1e-12,
+                    "prior {prior} freshman {freshman} last {last:?}: SQL {g} vs Rust {w}"
+                ),
+                _ => panic!("prior {prior} freshman {freshman} last {last:?}: {got:?} vs {want:?}"),
+            }
+        }
+    }
+}
+
+/// The minutes factor undoes only the missed-games part of Min%'s penalty
+/// (#414): a player who played every one of his team's games keeps the plain
+/// `(Min% / mean)^0.5`, and nobody is lifted by more than `1 / sqrt(floor)`.
+#[tokio::test]
+#[ignore]
+async fn the_availability_correction_leaves_full_availability_alone() {
+    use cstat_core::compute::{CAMPOM_AVAILABILITY_FLOOR, CAMPOM_MINUTES_EXPONENT};
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    // A finished season, so nothing moves under the test.
+    let season: i32 = sqlx::query_scalar(
+        "SELECT MAX(season) FROM games g
+          WHERE NOT EXISTS (SELECT 1 FROM games x
+                             WHERE x.season = g.season AND x.status IS DISTINCT FROM 'Final')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    // The ratio of the stored factor to the plain one, with compute_campom's
+    // season mean (same filter as its season constants).
+    let (full_off, over_cap, n): (i64, i64, i64) = sqlx::query_as(
+        "WITH mean AS (
+             SELECT AVG(min_per)::float8 AS m FROM torvik_player_stats
+              WHERE season = $1 AND ogbpm IS NOT NULL AND dgbpm IS NOT NULL
+                AND usage_rate IS NOT NULL AND min_per IS NOT NULL
+                AND total_minutes IS NOT NULL AND games_played IS NOT NULL
+                AND games_played > 0
+         ),
+         team_games AS (
+             SELECT team_name, MAX(games_played) AS games FROM torvik_player_stats
+              WHERE season = $1 GROUP BY team_name
+         ),
+         r AS (
+             SELECT t.games_played = tg.games AS is_full,
+                    t.mp_factor / power(t.min_per / (SELECT m FROM mean), $2) AS ratio
+               FROM torvik_player_stats t
+               JOIN team_games tg ON tg.team_name = t.team_name
+              WHERE t.season = $1 AND t.mp_factor IS NOT NULL AND t.min_per > 0
+         )
+         SELECT COUNT(*) FILTER (WHERE is_full AND abs(ratio - 1.0) > 1e-9),
+                COUNT(*) FILTER (WHERE ratio < 1.0 - 1e-9 OR ratio > 1.0 / sqrt($3) + 1e-9),
+                COUNT(*)
+           FROM r",
+    )
+    .bind(season)
+    .bind(CAMPOM_MINUTES_EXPONENT)
+    .bind(CAMPOM_AVAILABILITY_FLOOR)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(n > 1000, "{season}: only {n} rated players");
+    assert_eq!(
+        full_off, 0,
+        "{season}: a full-availability player's factor was changed"
+    );
+    assert_eq!(over_cap, 0, "{season}: a factor left [1, 1/sqrt(floor)]");
+}

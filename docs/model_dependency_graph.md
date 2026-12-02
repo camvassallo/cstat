@@ -274,6 +274,17 @@ This is not theoretical. Done by hand before the #218 retrain, it turned up a
 retrain that was never synced. Training on top of that would have baked a
 prod/local archetype mismatch into a committed model.
 
+### Retraining while a season is being played
+
+The Layer 1 trainers pair a base season from a fixed list with the season after
+it, so once the season in progress has Torvik rows, its pairs qualify. Their
+target is a few games of CAM shrunk by GP/(GP+8), and training on them pulls
+every projection toward zero: the first in-season retrain (2026-12-01) took 857
+trajectory and 119 freshman targets from 2027 and moved the served top-25
+walk-forward MAE from 5.18 to 5.40. Both trainers now drop a target season
+with any game not Final, the rule `compute::season_in_progress` uses. If a
+Layer 1 row count jumps on a retrain mid-season, look here first.
+
 ### What each stage owes the next
 
 - **`models/roster_impact_loso/*.onnx` refreshes only as a side effect of the

@@ -8,13 +8,13 @@ For the shape of the tree — why Layer 2 trains on Layer 1's predictions, what 
 
 | model | layer | target | rows | features | headline | last retrain |
 |---|---|---|---:|---:|---|---|
-| [Trajectory model (returner CamPom, season N+1)](#trajectory-model-returner-campom-season-n1) | 1 | `cam_gbpm_v3_psos` | 25,325 | 65 | walk-forward MAE 2.030 | 2026-10-26 |
-| [Freshman model (recruit first-season CamPom)](#freshman-model-recruit-first-season-campom) | 1 | `cam_gbpm_v3_psos` | 5,995 | 13 | walk-forward MAE 2.120 | 2026-10-26 |
-| [Roster-impact calibrator (team AdjEM, served net)](#roster-impact-calibrator-team-adjem-served-net) | 2 | `adj_efficiency_margin` | 3,625 | 27 | walk-forward served MAE 5.403 (raw 5.468) | 2026-10-26 |
-| [Roster-impact AdjO half (display split)](#roster-impact-adjo-half-display-split) | 2 | `adj_offense_relative_to_base_league_mean` | 3,625 | 27 | walk-forward MAE 3.973 | 2026-10-26 |
-| [Roster-impact AdjD half (display split)](#roster-impact-adjd-half-display-split) | 2 | `adj_defense_relative_to_base_league_mean` | 3,625 | 27 | walk-forward MAE 3.665 | 2026-10-26 |
+| [Trajectory model (returner CamPom, season N+1)](#trajectory-model-returner-campom-season-n1) | 1 | `cam_gbpm_v3_psos` | 25,325 | 65 | walk-forward MAE 2.089 | 2026-12-01 |
+| [Freshman model (recruit first-season CamPom)](#freshman-model-recruit-first-season-campom) | 1 | `cam_gbpm_v3_psos` | 5,995 | 13 | walk-forward MAE 2.211 | 2026-12-01 |
+| [Roster-impact calibrator (team AdjEM, served net)](#roster-impact-calibrator-team-adjem-served-net) | 2 | `adj_efficiency_margin` | 3,625 | 27 | walk-forward served MAE 5.396 (raw 5.456) | 2026-12-01 |
+| [Roster-impact AdjO half (display split)](#roster-impact-adjo-half-display-split) | 2 | `adj_offense_relative_to_base_league_mean` | 3,625 | 27 | walk-forward MAE 3.963 | 2026-12-01 |
+| [Roster-impact AdjD half (display split)](#roster-impact-adjd-half-display-split) | 2 | `adj_defense_relative_to_base_league_mean` | 3,625 | 27 | walk-forward MAE 3.662 | 2026-12-01 |
 | [Game models (margin / win / total)](#game-models-margin--win--total) | game | `home − away margin; P(home win); home + away total` | 53,556 | 49 | margin MAE 8.22, win acc 0.748 | not stamped |
-| [Point-in-time game models (pit_margin / pit_win / pit_total)](#point-in-time-game-models-pit_margin--pit_win--pit_total) | game | `home − away margin; P(home win); home + away total` | 48,982 | 49 | margin MAE 8.68, win acc 0.720 | not stamped |
+| [Point-in-time game models (pit_margin / pit_win / pit_total)](#point-in-time-game-models-pit_margin--pit_win--pit_total) | game | `home − away margin; P(home win); home + away total` | 48,982 | 49 | margin MAE 8.68, win acc 0.723 | not stamped |
 | [Legacy box-score roster model (dead)](#legacy-box-score-roster-model-dead) | legacy | `adj_efficiency_margin` | 4,248 | 36 | LOSO MAE 5.887 | not stamped |
 
 Player-level numbers are CamPom (`cam_gbpm_v3_psos`) MAE; team-level numbers are AdjEM / AdjO MAE; game numbers are points. Walk-forward means trained on seasons strictly earlier than the one scored.
@@ -38,7 +38,7 @@ Three LightGBMs (mean, q10, q90) mapping a player's season-N features to his sea
 - **Meta:** `training/models/trajectory_model_meta.json`
 - **Served by:** `cstat_core::trajectory` — PlayerDetail projection band, the roster projection's returner and arrival channel, the transfers page
 - **Methodology:** `docs/trajectory_methodology.md`
-- **Last retrain:** 2026-10-26
+- **Last retrain:** 2026-12-01
 
 #### Target and rows
 
@@ -56,12 +56,12 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 | source | what it is | rows | digest | nightly-rewritten |
 |---|---|---:|---|---|
-| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 58,400 | `015617dbbd45` | yes |
-| `torvik_player_stats.gbpm` | Raw GBPM components; trajectory prior-season features. | 58,400 | `6035752a9903` | yes |
-| `player_season_stats` | Trajectory box/rate features, and the gate that decides the row set. | 58,798 | `27b78dbc0f8c` | yes |
-| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 40,814 | `3134883874a1` | yes |
-| `player_on_off` | Tier-2 membership features (3 of the trajectory model's features). | 46,047 | `dca0102de613` | yes |
-| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,630 | `af960ef45c97` | no |
+| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 63,152 | `0bc227146256` | yes |
+| `torvik_player_stats.gbpm` | Raw GBPM components; trajectory prior-season features. | 63,152 | `e5194e2300d2` | yes |
+| `player_season_stats` | Trajectory box/rate features, and the gate that decides the row set. | 63,633 | `e0096b7393af` | yes |
+| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 44,340 | `49b0563a3a56` | yes |
+| `player_on_off` | Tier-2 membership features (3 of the trajectory model's features). | 48,373 | `93bdaa952dbe` | yes |
+| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,916 | `4e0a1d3d67d2` | no |
 
 #### Features
 
@@ -69,14 +69,14 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 Top gain importance (from the fit):
 
-- `prior_campom` (573)
-- `dest_program_level` (446)
-- `prior_usg` (399)
-- `dest_prior_adj_em` (375)
-- `delta_campom` (334)
-- `prior2_campom` (299)
-- `prior_ast_pct` (264)
-- `prior_drb_pct` (260)
+- `prior_campom` (571)
+- `dest_program_level` (424)
+- `prior_usg` (374)
+- `dest_prior_adj_em` (363)
+- `delta_campom` (357)
+- `prior_drb_pct` (273)
+- `prior2_campom` (267)
+- `prior_ast_pct` (256)
 
 <details><summary>Full feature list (serve-order contract)</summary>
 
@@ -85,7 +85,7 @@ Top gain importance (from the fit):
 </details>
 
 - Missing-value sentinels: `onoff_missing_sentinel` = -999.0, `lag2_level_sentinel` = -999.0.
-- on/off block coverage: 97.2% of rows.
+- on/off block coverage: 97.0% of rows.
 - lag-2 history coverage: 53.3% of rows.
 
 #### Evaluation
@@ -96,38 +96,38 @@ Walk-forward (train on pairs whose target season is strictly earlier than S, tes
 
 | pooled | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| walk-forward | 2.030 | 2.649 | 0.640 | +0.05 | 14,772 |
-| LOPO, same rows | 2.025 | 2.641 | 0.642 | +0.04 | 14,772 |
-| optimism (walk-forward − same rows) | +0.005 | | | | |
+| walk-forward | 2.089 | 2.716 | 0.644 | +0.05 | 14,772 |
+| LOPO, same rows | 2.086 | 2.711 | 0.645 | +0.04 | 14,772 |
+| optimism (walk-forward − same rows) | +0.003 | | | | |
 
 | season | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| 2021 | 1.975 | 2.559 | 0.647 | +0.09 | 2,213 |
-| 2022 | 2.038 | 2.669 | 0.602 | +0.29 | 2,671 |
-| 2023 | 1.983 | 2.591 | 0.629 | -0.01 | 2,477 |
-| 2024 | 1.996 | 2.628 | 0.654 | -0.01 | 2,551 |
-| 2025 | 2.067 | 2.690 | 0.655 | -0.01 | 2,541 |
-| 2026 | 2.121 | 2.750 | 0.648 | -0.08 | 2,319 |
+| 2021 | 2.034 | 2.626 | 0.651 | +0.09 | 2,213 |
+| 2022 | 2.098 | 2.733 | 0.608 | +0.28 | 2,671 |
+| 2023 | 2.043 | 2.661 | 0.633 | -0.02 | 2,477 |
+| 2024 | 2.055 | 2.699 | 0.657 | -0.00 | 2,551 |
+| 2025 | 2.116 | 2.745 | 0.660 | +0.00 | 2,541 |
+| 2026 | 2.187 | 2.827 | 0.650 | -0.08 | 2,319 |
 
 **Leave-one-pair-out** (trains on later seasons too; optimistic, kept for continuity with older numbers).
 
-Pooled: MAE 2.007, RMSE 2.619, R² 0.652.
+Pooled: MAE 2.060, RMSE 2.680, R² 0.656.
 
-Naive baseline (`value(N+1) = value(N)`): MAE 2.338, RMSE 3.047, R² 0.529.
+Naive baseline (`value(N+1) = value(N)`): MAE 2.400, RMSE 3.118, R² 0.534.
 
-5-fold CV (random folds, in-sample seasons): MAE 2.003, RMSE 2.616, R² 0.653.
+5-fold CV (random folds, in-sample seasons): MAE 2.054, RMSE 2.675, R² 0.657.
 
 MAE by prior-season CamPom bucket (LOPO; where the regression toward the mean lives):
 
 | bucket | n | mean prior | mean pred | mean actual | model MAE | model bias | naive MAE |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| <-5 | 1,756 | -6.38 | -3.78 | -3.85 | 1.795 | +0.07 | 2.988 |
-| -5..0 | 13,040 | -2.13 | -1.37 | -1.36 | 1.746 | -0.01 | 2.065 |
-| 0..+5 | 7,911 | 1.98 | 2.46 | 2.46 | 2.222 | -0.00 | 2.456 |
-| +5..+10 | 2,211 | 6.88 | 7.13 | 7.15 | 2.714 | -0.02 | 2.856 |
-| +10..+15 | 363 | 11.66 | 11.41 | 11.29 | 2.890 | +0.13 | 3.043 |
-| +15..+20 | 42 | 16.60 | 14.24 | 15.17 | 3.775 | -0.93 | 4.143 |
-| >=+20 | 2 | 23.16 | 17.24 | 26.73 | 9.488 | -9.49 | 3.570 |
+| <-5 | 2,037 | -6.40 | -3.85 | -3.91 | 1.813 | +0.07 | 2.952 |
+| -5..0 | 12,759 | -2.21 | -1.43 | -1.42 | 1.819 | -0.01 | 2.139 |
+| 0..+5 | 7,814 | 2.01 | 2.47 | 2.46 | 2.263 | +0.00 | 2.513 |
+| +5..+10 | 2,285 | 6.90 | 7.17 | 7.20 | 2.689 | -0.03 | 2.841 |
+| +10..+15 | 382 | 11.65 | 11.55 | 11.41 | 2.884 | +0.14 | 3.030 |
+| +15..+20 | 46 | 16.59 | 14.71 | 15.40 | 3.603 | -0.69 | 3.895 |
+| >=+20 | 2 | 23.35 | 17.99 | 26.73 | 8.736 | -8.74 | 3.379 |
 
 #### Known limits
 
@@ -145,7 +145,7 @@ Per-recruit LightGBM (mean, q10, q90) from the shared 11-feature `recruit_featur
 - **Meta:** `training/models/freshman_model_meta.json`
 - **Served by:** `roster_projection::freshman_row` — the only freshman signal in the roster projection; the recruits page
 - **Methodology:** `docs/projections_methodology.md`
-- **Last retrain:** 2026-10-26
+- **Last retrain:** 2026-12-01
 
 #### Target and rows
 
@@ -163,10 +163,10 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 | source | what it is | rows | digest | nightly-rewritten |
 |---|---|---:|---|---|
-| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 58,400 | `015617dbbd45` | yes |
-| `player_season_stats` | Trajectory box/rate features, and the gate that decides the row set. | 58,798 | `27b78dbc0f8c` | yes |
-| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,268 | `ad4a9438ef44` | yes |
-| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,630 | `af960ef45c97` | no |
+| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 63,152 | `0bc227146256` | yes |
+| `player_season_stats` | Trajectory box/rate features, and the gate that decides the row set. | 63,633 | `e0096b7393af` | yes |
+| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,633 | `9bc1c02bdfd9` | yes |
+| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,916 | `4e0a1d3d67d2` | no |
 
 #### Features
 
@@ -174,14 +174,14 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 Top gain importance (from the fit):
 
-- `committed_team_prior_adjem` (716)
-- `peer_class_strength` (626)
-- `recruit_bmi_proxy` (486)
-- `recruit_composite_rank` (350)
-- `recruit_rank_movement` (330)
-- `recruit_position_rank` (303)
-- `recruit_composite_rating` (279)
-- `recruit_weight_lb` (231)
+- `committed_team_prior_adjem` (752)
+- `peer_class_strength` (654)
+- `recruit_bmi_proxy` (476)
+- `recruit_composite_rank` (367)
+- `recruit_rank_movement` (315)
+- `recruit_position_rank` (298)
+- `recruit_composite_rating` (281)
+- `recruit_weight_lb` (239)
 
 <details><summary>Full feature list (serve-order contract)</summary>
 
@@ -197,26 +197,26 @@ Walk-forward by class (train on classes strictly earlier than the test season) i
 
 | pooled | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| walk-forward | 2.120 | 2.855 | 0.417 | +0.15 | 2,987 |
-| LOCO, same rows | 2.090 | 2.822 | 0.431 | +0.12 | 2,987 |
-| optimism (walk-forward − same rows) | +0.029 | | | | |
+| walk-forward | 2.211 | 2.960 | 0.423 | +0.16 | 2,987 |
+| LOCO, same rows | 2.179 | 2.923 | 0.437 | +0.13 | 2,987 |
+| optimism (walk-forward − same rows) | +0.032 | | | | |
 
 | season | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| 2021 | 2.115 | 2.777 | 0.355 | +0.47 | 514 |
-| 2022 | 2.170 | 2.765 | 0.383 | +0.38 | 398 |
-| 2023 | 2.049 | 2.749 | 0.378 | +0.41 | 522 |
-| 2024 | 2.039 | 2.653 | 0.311 | +0.28 | 556 |
-| 2025 | 2.123 | 2.899 | 0.482 | -0.09 | 508 |
-| 2026 | 2.246 | 3.265 | 0.475 | -0.57 | 489 |
+| 2021 | 2.204 | 2.882 | 0.368 | +0.46 | 514 |
+| 2022 | 2.255 | 2.885 | 0.380 | +0.42 | 398 |
+| 2023 | 2.125 | 2.836 | 0.386 | +0.43 | 522 |
+| 2024 | 2.132 | 2.758 | 0.315 | +0.30 | 556 |
+| 2025 | 2.232 | 3.023 | 0.483 | -0.07 | 508 |
+| 2026 | 2.343 | 3.362 | 0.483 | -0.57 | 489 |
 
 **Leave-one-class-out** (trains on later seasons too; optimistic, kept for continuity with older numbers).
 
-Pooled: MAE 2.148, RMSE 2.883, R² 0.408, n 5,995.
+Pooled: MAE 2.235, RMSE 2.979, R² 0.413, n 5,995.
 
-Rank-tier mean baseline (tiers at ranks 30, 100, 250): MAE 2.563, RMSE 3.582, R² 0.086.
+Rank-tier mean baseline (tiers at ranks 30, 100, 250): MAE 2.681, RMSE 3.713, R² 0.087.
 
-5-fold CV (random folds, in-sample seasons): MAE 2.124, RMSE 2.844, R² 0.420.
+5-fold CV (random folds, in-sample seasons): MAE 2.211, RMSE 2.942, R² 0.423.
 
 #### Known limits
 
@@ -237,7 +237,7 @@ Ordinary least squares on three CAM aggregates of the projected roster (`cam_wme
 - **Meta:** `training/models/roster_impact_model_meta.json`
 - **Served by:** `routes/projections.rs` and `cstat-ingest compute-projections` — the Future page's projected AdjEM, the opening-week preseason anchor in `/api/predict`, the denominator of the coach grades
 - **Methodology:** `docs/projections_methodology.md`
-- **Last retrain:** 2026-10-26
+- **Last retrain:** 2026-12-01
 
 #### Target and rows
 
@@ -252,23 +252,23 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 | source | what it is | rows | digest | nightly-rewritten |
 |---|---|---:|---|---|
-| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `75ea2f7bee9a` | no |
-| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `c5a9144a613a` | no |
-| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 58,400 | `015617dbbd45` | yes |
-| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 40,814 | `3134883874a1` | yes |
-| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,268 | `ad4a9438ef44` | yes |
-| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,630 | `af960ef45c97` | no |
-| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,214 | `023931051cee` | no |
-| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 545 | `4389876ad4bf` | no |
-| `player_departures` | Curated non-portal, non-draft exits. | 1 | `d2c73486cde8` | no |
-| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 236 | `3a102363cc15` | no |
+| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `e90227e68f8b` | no |
+| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `15a82f71164a` | no |
+| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 63,152 | `0bc227146256` | yes |
+| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 44,340 | `49b0563a3a56` | yes |
+| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,633 | `9bc1c02bdfd9` | yes |
+| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,916 | `4e0a1d3d67d2` | no |
+| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,217 | `804d0bcc6823` | no |
+| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 546 | `75223892f9f5` | no |
+| `player_departures` | Curated non-portal, non-draft exits. | 2 | `0ef0cef4ac72` | no |
+| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 173 | `8e8993d81da2` | no |
 
 OOF snapshot the frame was cut from (the #218 boot stamp; all Layer 2 halves must agree):
 
-- `trajectory_oof_predictions`: 25,325 rows, `75ea2f7bee9a`
-- `freshman_oof_predictions`: 5,986 rows, `c5a9144a613a`
+- `trajectory_oof_predictions`: 25,325 rows, `e90227e68f8b`
+- `freshman_oof_predictions`: 5,986 rows, `15a82f71164a`
 
-Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `62bda85cbd5a…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
+Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `0499287813c9…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
 
 #### Features
 
@@ -278,10 +278,10 @@ Linear: only 3 carry weight; the other 24 slots are exported with zero coefficie
 
 | term | coefficient |
 |---|---:|
-| intercept | -1.6305 |
-| `cam_wmean` | 5.9789 |
-| `cam_top3_mean` | -0.8940 |
-| `cam_top1` | -0.1926 |
+| intercept | -1.3354 |
+| `cam_wmean` | 5.8078 |
+| `cam_top3_mean` | -0.9098 |
+| `cam_top1` | -0.1691 |
 
 <details><summary>Full feature list (serve-order contract)</summary>
 
@@ -300,66 +300,66 @@ Raw calibrator (before the blend), walk-forward from 2019:
 
 | pooled | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| walk-forward raw | 5.419 | 6.819 | 0.798 | -0.01 | 2,626 |
-| LOSO raw, same rows (2021+) | 5.470 | 6.885 | 0.798 | +0.06 | 1,961 |
+| walk-forward raw | 5.408 | 6.803 | 0.799 | -0.01 | 2,626 |
+| LOSO raw, same rows (2021+) | 5.458 | 6.867 | 0.799 | +0.06 | 1,961 |
 
 | season | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| 2019 | 5.542 | 6.826 | 0.789 | +0.32 | 327 |
-| 2020 | 5.017 | 6.413 | 0.806 | -0.13 | 338 |
-| 2021 | 5.625 | 7.159 | 0.774 | +1.33 | 334 |
-| 2022 | 5.396 | 6.691 | 0.787 | -0.18 | 326 |
-| 2023 | 5.367 | 6.852 | 0.769 | -0.12 | 328 |
-| 2024 | 5.474 | 6.843 | 0.795 | -0.00 | 338 |
-| 2025 | 5.337 | 6.644 | 0.829 | -0.62 | 325 |
-| 2026 | 5.614 | 7.112 | 0.820 | -0.73 | 310 |
+| 2019 | 5.549 | 6.841 | 0.788 | +0.28 | 327 |
+| 2020 | 4.998 | 6.386 | 0.808 | -0.12 | 338 |
+| 2021 | 5.592 | 7.122 | 0.776 | +1.38 | 334 |
+| 2022 | 5.394 | 6.678 | 0.788 | -0.24 | 326 |
+| 2023 | 5.353 | 6.838 | 0.770 | -0.12 | 328 |
+| 2024 | 5.438 | 6.791 | 0.798 | -0.01 | 338 |
+| 2025 | 5.326 | 6.620 | 0.830 | -0.60 | 325 |
+| 2026 | 5.638 | 7.134 | 0.819 | -0.73 | 310 |
 
 **Served projection** (raw + the Layer 4 blend), test 2021+, n=1,961. Cell: MAE / bias. `wf served` is the number the site is judged on.
 
 | cohort | n | loso served | wf raw | wf served | wf refit |
 |---|---:|---:|---:|---:|---:|
-| all | 1,961 | 5.399 / +0.04 | 5.468 / -0.04 | 5.403 / -0.02 | 5.402 / -0.10 |
-| era>=2024 | 973 | 5.411 / -0.28 | 5.473 / -0.44 | 5.421 / -0.34 | 5.415 / -0.43 |
-| top50 (ex-ante) | 300 | 4.900 / +0.30 | 5.055 / -0.04 | 4.873 / +0.05 | 4.886 / -0.10 |
-| top25 (ex-ante) | 150 | 5.221 / +0.04 | 5.414 / -0.35 | 5.182 / -0.22 | 5.177 / -0.36 |
-| top10 (ex-ante) | 60 | 5.601 / -0.46 | 5.576 / -1.16 | 5.525 / -0.78 | 5.542 / -0.88 |
-| top10 era>=2024 | 30 | 5.631 / -3.83 | 5.838 / -4.38 | 5.699 / -4.04 | 5.740 / -4.19 |
-| overhaul (<0.2) | 198 | 5.626 / -0.37 | 5.481 / -1.35 | 5.614 / -0.48 | 5.470 / -1.03 |
-| level-changers \|dev\|>=15 | 100 | 5.201 / +0.26 | 5.275 / +0.35 | 5.204 / +0.17 | 5.214 / +0.11 |
+| all | 1,961 | 5.395 / +0.04 | 5.456 / -0.04 | 5.396 / -0.02 | 5.387 / -0.09 |
+| era>=2024 | 973 | 5.411 / -0.28 | 5.464 / -0.44 | 5.418 / -0.33 | 5.408 / -0.42 |
+| top50 (ex-ante) | 300 | 4.932 / +0.31 | 5.078 / -0.01 | 4.897 / +0.08 | 4.911 / -0.04 |
+| top25 (ex-ante) | 150 | 5.257 / +0.03 | 5.431 / -0.35 | 5.210 / -0.22 | 5.202 / -0.30 |
+| top10 (ex-ante) | 60 | 5.635 / -0.52 | 5.606 / -1.25 | 5.549 / -0.83 | 5.565 / -0.92 |
+| top10 era>=2024 | 30 | 5.636 / -3.89 | 5.856 / -4.46 | 5.698 / -4.10 | 5.748 / -4.27 |
+| overhaul (<0.2) | 187 | 5.592 / -0.54 | 5.477 / -1.47 | 5.579 / -0.66 | 5.447 / -1.18 |
+| level-changers \|dev\|>=15 | 100 | 5.136 / +0.23 | 5.172 / +0.31 | 5.130 / +0.14 | 5.101 / +0.11 |
 
 | ordering metric (per-season mean) | loso served | wf raw | wf served | wf refit |
 |---|---:|---:|---:|---:|
-| membership@25 | 0.720 | 0.693 | 0.720 | 0.720 |
-| rho(actual T25) | 0.526 | 0.474 | 0.529 | 0.515 |
-| rho(pred T25) | 0.482 | 0.488 | 0.482 | 0.468 |
-| concordance T50 | 0.732 | 0.730 | 0.733 | 0.736 |
-| worst miss T10 | 11.176 | 13.178 | 11.117 | 10.434 |
-| rho(field) | 0.884 | 0.885 | 0.884 | 0.885 |
+| membership@25 | 0.727 | 0.707 | 0.720 | 0.720 |
+| rho(actual T25) | 0.508 | 0.463 | 0.512 | 0.506 |
+| rho(pred T25) | 0.468 | 0.495 | 0.485 | 0.493 |
+| concordance T50 | 0.730 | 0.730 | 0.732 | 0.734 |
+| worst miss T10 | 11.074 | 12.464 | 11.022 | 10.230 |
+| rho(field) | 0.884 | 0.886 | 0.884 | 0.886 |
 
 Paired |error| against `wf served` (delta, z; negative = the variant is better):
 
 | variant | pooled | top-25 | top-10 | level-changers |
 |---|---:|---:|---:|---:|
-| loso served | -0.004 (z -0.9) | +0.039 (z +1.4) | +0.075 (z +1.5) | -0.003 (z -0.1) |
-| wf raw | +0.066 (z +1.9) | +0.231 (z +1.7) | +0.051 (z +0.3) | +0.071 (z +0.7) |
-| wf refit | -0.001 (z -0.0) | -0.005 (z -0.1) | +0.016 (z +0.2) | +0.009 (z +0.2) |
+| loso served | -0.001 (z -0.4) | +0.047 (z +1.8) | +0.086 (z +1.6) | +0.006 (z +0.3) |
+| wf raw | +0.059 (z +1.7) | +0.221 (z +1.6) | +0.057 (z +0.3) | +0.042 (z +0.5) |
+| wf refit | -0.009 (z -0.6) | -0.008 (z -0.1) | +0.016 (z +0.2) | -0.030 (z -0.6) |
 
 Layer 4 constants re-searched inside each fold on earlier walk-forward rows, against the served `w_stable` 0.70 / `w_overhaul` 0.55 / `shrink` 1.00. A refit that beats the served values out of sample is the signal to change them; one that merely differs is not.
 
 | test season | refit w_stable | refit w_overhaul | refit shrink | test MAE refit | test MAE served |
 |---|---:|---:|---:|---:|---:|
-| 2021 | 0.50 | 0.20 | 1.00 | 5.522 | 5.533 |
-| 2022 | 0.50 | 0.20 | 0.75 | 5.327 | 5.271 |
-| 2023 | 0.65 | 0.20 | 1.00 | 5.316 | 5.345 |
-| 2024 | 0.60 | 0.20 | 1.00 | 5.436 | 5.445 |
-| 2025 | 0.55 | 0.20 | 1.00 | 5.300 | 5.321 |
-| 2026 | 0.55 | 0.20 | 1.00 | 5.513 | 5.500 |
+| 2021 | 0.40 | 0.20 | 0.75 | 5.462 | 5.507 |
+| 2022 | 0.45 | 0.20 | 0.75 | 5.334 | 5.279 |
+| 2023 | 0.60 | 0.20 | 1.00 | 5.300 | 5.336 |
+| 2024 | 0.55 | 0.20 | 1.00 | 5.406 | 5.419 |
+| 2025 | 0.55 | 0.20 | 1.00 | 5.286 | 5.312 |
+| 2026 | 0.50 | 0.20 | 1.00 | 5.539 | 5.528 |
 
 **Leave-one-season-out** (trains on later seasons too; optimistic, kept for continuity with older numbers).
 
-Pooled: MAE 5.402, RMSE 6.799, R² 0.798.
+Pooled: MAE 5.390, RMSE 6.785, R² 0.799.
 
-5-fold CV (random folds, in-sample seasons): MAE 5.398, RMSE 6.794, R² 0.798.
+5-fold CV (random folds, in-sample seasons): MAE 5.387, RMSE 6.780, R² 0.799.
 
 #### Known limits
 
@@ -377,7 +377,7 @@ Same 27-feature frame as the net calibrator, target = next-season `adj_offense` 
 - **Meta:** `training/models/roster_adjo_model_meta.json`
 - **Served by:** `routes/projections.rs` — projected AdjO on the Future page, run live per request and reconciled with the AdjD half to the net (#378)
 - **Methodology:** `docs/projections_methodology.md`
-- **Last retrain:** 2026-10-26
+- **Last retrain:** 2026-12-01
 
 #### Target and rows
 
@@ -393,23 +393,23 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 | source | what it is | rows | digest | nightly-rewritten |
 |---|---|---:|---|---|
-| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `75ea2f7bee9a` | no |
-| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `c5a9144a613a` | no |
-| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 58,400 | `015617dbbd45` | yes |
-| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 40,814 | `3134883874a1` | yes |
-| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,268 | `ad4a9438ef44` | yes |
-| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,630 | `af960ef45c97` | no |
-| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,214 | `023931051cee` | no |
-| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 545 | `4389876ad4bf` | no |
-| `player_departures` | Curated non-portal, non-draft exits. | 1 | `d2c73486cde8` | no |
-| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 236 | `3a102363cc15` | no |
+| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `e90227e68f8b` | no |
+| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `15a82f71164a` | no |
+| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 63,152 | `0bc227146256` | yes |
+| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 44,340 | `49b0563a3a56` | yes |
+| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,633 | `9bc1c02bdfd9` | yes |
+| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,916 | `4e0a1d3d67d2` | no |
+| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,217 | `804d0bcc6823` | no |
+| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 546 | `75223892f9f5` | no |
+| `player_departures` | Curated non-portal, non-draft exits. | 2 | `0ef0cef4ac72` | no |
+| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 173 | `8e8993d81da2` | no |
 
 OOF snapshot the frame was cut from (the #218 boot stamp; all Layer 2 halves must agree):
 
-- `trajectory_oof_predictions`: 25,325 rows, `75ea2f7bee9a`
-- `freshman_oof_predictions`: 5,986 rows, `c5a9144a613a`
+- `trajectory_oof_predictions`: 25,325 rows, `e90227e68f8b`
+- `freshman_oof_predictions`: 5,986 rows, `15a82f71164a`
 
-Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `62bda85cbd5a…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
+Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `0499287813c9…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
 
 #### Features
 
@@ -429,20 +429,20 @@ Walk-forward (train < S, test S) through the served blend for the AdjO half; lea
 
 | pooled | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| walk-forward | 3.973 | 4.949 | 0.684 | -1.20 | 1,961 |
+| walk-forward | 3.963 | 4.941 | 0.685 | -1.19 | 1,961 |
 
 | season | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| 2021 | 3.895 | 4.887 | 0.683 | -0.08 | 334 |
-| 2022 | 3.972 | 4.899 | 0.638 | -1.72 | 326 |
-| 2023 | 3.955 | 4.815 | 0.628 | -1.39 | 328 |
-| 2024 | 4.000 | 4.991 | 0.679 | -1.57 | 338 |
-| 2025 | 3.797 | 4.750 | 0.734 | -0.79 | 325 |
-| 2026 | 4.235 | 5.349 | 0.699 | -1.71 | 310 |
+| 2021 | 3.857 | 4.832 | 0.690 | +0.01 | 334 |
+| 2022 | 4.004 | 4.925 | 0.634 | -1.78 | 326 |
+| 2023 | 3.947 | 4.833 | 0.625 | -1.39 | 328 |
+| 2024 | 3.981 | 4.982 | 0.680 | -1.57 | 338 |
+| 2025 | 3.776 | 4.744 | 0.735 | -0.78 | 325 |
+| 2026 | 4.227 | 5.331 | 0.701 | -1.66 | 310 |
 
 **Leave-one-season-out** (trains on later seasons too; optimistic, kept for continuity with older numbers).
 
-Pooled: MAE 3.881, naive (last season) MAE 6.987.
+Pooled: MAE 3.889, naive (last season) MAE 6.987.
 
 #### Known limits
 
@@ -459,7 +459,7 @@ Mirror of the AdjO half with the target swapped: next-season `adj_defense` RELAT
 - **Meta:** `training/models/roster_adjd_model_meta.json`
 - **Served by:** `routes/projections.rs` — projected AdjD on the Future page, run live per request and reconciled with the AdjO half to the net (#378)
 - **Methodology:** `docs/projections_methodology.md`
-- **Last retrain:** 2026-10-26
+- **Last retrain:** 2026-12-01
 
 #### Target and rows
 
@@ -475,24 +475,24 @@ Fingerprinted at fit time (`training/provenance.py`); `check_provenance.py` reco
 
 | source | what it is | rows | digest | nightly-rewritten |
 |---|---|---:|---|---|
-| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `75ea2f7bee9a` | no |
-| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `c5a9144a613a` | no |
-| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 58,400 | `015617dbbd45` | yes |
-| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 40,814 | `3134883874a1` | yes |
-| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,268 | `ad4a9438ef44` | yes |
-| `team_season_stats.adj_d` | The AdjD half's target. | 4,268 | `c6f02a08b655` | yes |
-| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,630 | `af960ef45c97` | no |
-| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,214 | `023931051cee` | no |
-| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 545 | `4389876ad4bf` | no |
-| `player_departures` | Curated non-portal, non-draft exits. | 1 | `d2c73486cde8` | no |
-| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 236 | `3a102363cc15` | no |
+| `trajectory_oof_predictions` | Layer 1 held-out returner projections; the roster frame's returner channel. | 25,325 | `e90227e68f8b` | no |
+| `freshman_oof_predictions` | Layer 1 held-out recruit projections; the roster frame's newcomer channel. | 5,986 | `15a82f71164a` | no |
+| `torvik_player_stats.cam_v3` | CamPom — the value currency every model downstream is denominated in. | 63,152 | `0bc227146256` | yes |
+| `player_archetypes` | ASSIGN half. Class labels only — the trainers read the mixture, not the scores. | 44,340 | `49b0563a3a56` | yes |
+| `team_season_stats.adj` | Layer 2 targets; also the freshman model's signing-team prior. | 4,633 | `9bc1c02bdfd9` | yes |
+| `team_season_stats.adj_d` | The AdjD half's target. | 4,633 | `51c51e4510cf` | yes |
+| `recruits` | 247 recruit ratings; the freshman model's entire feature block. | 12,916 | `4e0a1d3d67d2` | no |
+| `transfers` | Portal moves: the arrival and outbound channels of the composed roster. | 7,217 | `804d0bcc6823` | no |
+| `draft_entrants` | Firm draft departures (Ceiling scenario) — the composed roster's draft channel. | 546 | `75223892f9f5` | no |
+| `player_departures` | Curated non-portal, non-draft exits. | 2 | `0ef0cef4ac72` | no |
+| `player_returns` | Curated 5-in-5 eligibility returns (granted stays, contested widens the band). | 173 | `8e8993d81da2` | no |
 
 OOF snapshot the frame was cut from (the #218 boot stamp; all Layer 2 halves must agree):
 
-- `trajectory_oof_predictions`: 25,325 rows, `75ea2f7bee9a`
-- `freshman_oof_predictions`: 5,986 rows, `c5a9144a613a`
+- `trajectory_oof_predictions`: 25,325 rows, `e90227e68f8b`
+- `freshman_oof_predictions`: 5,986 rows, `15a82f71164a`
 
-Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `62bda85cbd5a…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
+Training frame: `training/frames/roster_impact_ex_ante.json` (sha256 `0499287813c9…`, 3,625 team-seasons, produced by `cstat-ingest projections-backtest --frame-out`). Composition: ex-ante: returners - departures + portal arrivals + recruits, Ceiling draft scenario, OOF cam_v3.
 
 #### Features
 
@@ -512,20 +512,20 @@ Walk-forward (train < S, test S) on the raw relative target; leave-one-season-ou
 
 | pooled | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| walk-forward | 3.665 | 4.601 | 0.645 | -0.95 | 1,961 |
+| walk-forward | 3.662 | 4.598 | 0.645 | -0.93 | 1,961 |
 
 | season | MAE | RMSE | R² | bias | n |
 |---|---:|---:|---:|---:|---:|
-| 2021 | 4.069 | 5.075 | 0.556 | -2.01 | 334 |
-| 2022 | 3.602 | 4.481 | 0.647 | +0.01 | 326 |
-| 2023 | 3.662 | 4.596 | 0.627 | -1.20 | 328 |
-| 2024 | 3.624 | 4.488 | 0.631 | -1.74 | 338 |
-| 2025 | 3.318 | 4.271 | 0.709 | +0.20 | 325 |
-| 2026 | 3.704 | 4.647 | 0.677 | -0.91 | 310 |
+| 2021 | 4.056 | 5.056 | 0.560 | -2.09 | 334 |
+| 2022 | 3.635 | 4.529 | 0.640 | +0.03 | 326 |
+| 2023 | 3.678 | 4.604 | 0.626 | -1.15 | 328 |
+| 2024 | 3.584 | 4.469 | 0.634 | -1.69 | 338 |
+| 2025 | 3.334 | 4.267 | 0.710 | +0.22 | 325 |
+| 2026 | 3.678 | 4.622 | 0.681 | -0.85 | 310 |
 
 **Leave-one-season-out** (trains on later seasons too; optimistic, kept for continuity with older numbers).
 
-Pooled: MAE 3.633, naive (last season) MAE 6.403.
+Pooled: MAE 3.636, naive (last season) MAE 6.403.
 
 #### Known limits
 
@@ -579,8 +579,8 @@ Chronological holdout, 53,556 games, CamPom variant `raw`:
 | model | MAE | RMSE | R² | accuracy | log loss | AUC |
 |---|---:|---:|---:|---:|---:|---:|
 | margin | 8.22 | 10.43 | 0.458 | 0.749 | | |
-| win | | | | 0.748 | 0.501 | 0.816 |
-| total | 13.56 | 17.27 | 0.174 | | | |
+| win | | | | 0.748 | 0.502 | 0.816 |
+| total | 13.56 | 17.27 | 0.173 | | | |
 
 #### Known limits
 
@@ -629,9 +629,9 @@ Chronological holdout, 48,982 games, CamPom variant `pit_cam_v3`:
 
 | model | MAE | RMSE | R² | accuracy | log loss | AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| margin | 8.68 | 11.02 | 0.375 | 0.723 | | |
-| win | | | | 0.720 | 0.535 | 0.783 |
-| total | 13.54 | 17.25 | 0.173 | | | |
+| margin | 8.68 | 11.02 | 0.375 | 0.722 | | |
+| win | | | | 0.723 | 0.535 | 0.783 |
+| total | 13.54 | 17.24 | 0.174 | | | |
 
 #### Known limits
 

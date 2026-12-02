@@ -17,6 +17,7 @@ export function PlayerPicker({
   season,
   placeholder,
   hideStats = false,
+  searchLocal,
 }: {
   onAdd?: (id: string) => void;
   onPick?: (player: PlayerRow) => void;
@@ -28,6 +29,10 @@ export function PlayerPicker({
   /** Hide the "· N PPG" trailing stat (it's a hint category in Mystery
    *  Baller). Team name still shows for disambiguation. */
   hideStats?: boolean;
+  /** Search an already-loaded list instead of the API (Portle holds the whole
+   *  season pool, and searches it by team name as well as player name). Must
+   *  be stable across renders or memoized. */
+  searchLocal?: (term: string) => PlayerRow[];
 }) {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<PlayerRow[]>([]);
@@ -38,7 +43,7 @@ export function PlayerPicker({
   useEffect(() => {
     const term = search.trim();
     const reqId = ++reqRef.current;
-    if (term.length < 2) return;
+    if (searchLocal || term.length < 2) return;
     const handle = setTimeout(() => {
       setLoading(true);
       fetchPlayers({ search: term, limit: 12, season })
@@ -50,10 +55,13 @@ export function PlayerPicker({
         });
     }, 200);
     return () => clearTimeout(handle);
-  }, [search, season]);
+  }, [search, season, searchLocal]);
 
+  const term = search.trim();
+  const candidates = searchLocal ? searchLocal(term) : results;
   const filtered =
-    search.trim().length >= 2 ? results.filter((r) => !existingIds.includes(r.player_id)) : [];
+    term.length >= 2 ? candidates.filter((r) => !existingIds.includes(r.player_id)) : [];
+  const showLoading = loading && !searchLocal;
 
   const activePlaceholder = disabled
     ? max != null
@@ -75,8 +83,8 @@ export function PlayerPicker({
       />
       {open && search.trim().length >= 2 && (
         <div className="absolute z-10 mt-1 w-full bg-gray-900 border border-gray-700 rounded shadow-lg max-h-72 overflow-y-auto">
-          {loading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
-          {!loading && filtered.length === 0 && (
+          {showLoading && <div className="px-3 py-2 text-xs text-gray-500">Searching…</div>}
+          {!showLoading && filtered.length === 0 && (
             <div className="px-3 py-2 text-xs text-gray-500">No players found</div>
           )}
           {filtered.map((p) => (
