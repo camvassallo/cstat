@@ -15,6 +15,7 @@ pub mod pit_team;
 pub mod projection;
 pub mod provenance;
 pub mod queries;
+pub mod rapm;
 pub mod realignment;
 pub mod record;
 pub mod recruit_features;

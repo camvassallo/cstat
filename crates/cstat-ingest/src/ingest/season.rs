@@ -2412,6 +2412,36 @@ impl<'a> SeasonIngester<'a> {
                     failures.push(format!("{step}: {msg}"));
                 }
             }
+
+            // --- pooled RAPM (best-effort, display only) ---
+            // Refits the season being played into `player_rapm` from the
+            // `lineup_stints` `compute_all` just rebuilt, with the two prior
+            // seasons from `rapm_stint_history` while prod has no play-by-play
+            // for them (`cstat_core::rapm`). Until this step existed the
+            // number was a laptop fit pushed by hand and went stale between
+            // pushes (docs/tipoff_self_sufficiency_plan.md B6).
+            //
+            // A warning, not a failure: RAPM feeds no model and no other
+            // step, and a failed fit leaves the previous night's rows
+            // serving. The one failure with an action attached is a window
+            // season missing from the history table, and the message names it.
+            let t0 = Utc::now();
+            match cstat_core::rapm::refresh_season(self.pool, self.season, false).await {
+                Ok(r) => {
+                    ledger
+                        .record("rapm", StepStatus::Ok, Some(r.rows.len() as i64), t0, None)
+                        .await;
+                }
+                Err(e) => {
+                    let msg = e.to_string();
+                    warn!(season = self.season, error = %msg,
+                          "RAPM refit failed; player pages keep the previous fit");
+                    ledger
+                        .record("rapm", StepStatus::Failed, None, t0, Some(&msg))
+                        .await;
+                    source_warnings.push(format!("rapm: {msg}"));
+                }
+            }
         }
 
         // --- 9. post-compute invariant gates (M5 quality gates) ---

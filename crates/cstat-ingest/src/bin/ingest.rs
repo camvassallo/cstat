@@ -298,6 +298,37 @@ enum Commands {
     /// our own tables: no NatStat call.
     TeamElo,
 
+    /// Refit a season's pooled RAPM into `player_rapm` (the nightly's `rapm`
+    /// step), the Rust port of `training/rapm.py`'s default mode. The window
+    /// is the season and the two before it; seasons this database has no
+    /// play-by-play for are read from `rapm_stint_history`, and a window
+    /// season in neither fails the fit. No NatStat call.
+    ///
+    /// `--build-history --years 2025,2026` instead rebuilds
+    /// `rapm_stint_history` from this database's `lineup_stints`, for pushing
+    /// to prod with `sync_to_prod.sh --tables rapm_stint_history`.
+    Rapm {
+        #[arg(short, long, default_value_t = default_season())]
+        year: i32,
+
+        /// Fit and print without writing `player_rapm`.
+        #[arg(long)]
+        dry_run: bool,
+
+        /// Write the fitted rows to this CSV (player_id, o, d, net,
+        /// possessions, stints), e.g. to compare with `rapm.py`.
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+
+        /// Rebuild `rapm_stint_history` for `--years` instead of fitting.
+        #[arg(long)]
+        build_history: bool,
+
+        /// Seasons for `--build-history`, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        years: Vec<i32>,
+    },
+
     /// Refresh a season's full schedule from NatStat: batched, writes only
     /// changed games, prunes unplayed games the feed dropped. The nightly runs
     /// this as `schedule_refresh`; standalone it does not rebuild `schedules`
@@ -1334,6 +1365,44 @@ async fn main() -> Result<()> {
         Commands::TeamElo => {
             let report = cstat_core::team_elo::refresh_team_elo(&db.pool).await?;
             println!("{report}");
+        }
+
+        Commands::Rapm {
+            year,
+            dry_run,
+            out,
+            build_history,
+            years,
+        } => {
+            if build_history {
+                if years.is_empty() {
+                    anyhow::bail!("--build-history needs --years, e.g. --years 2025,2026");
+                }
+                for (season, rows) in cstat_core::rapm::build_history(&db.pool, &years).await? {
+                    println!("rapm_stint_history {season}: {rows} rows");
+                }
+                return Ok(());
+            }
+            let report = cstat_core::rapm::refresh_season(&db.pool, year, dry_run).await?;
+            println!("{report}");
+            if let Some(path) = out {
+                let mut csv = String::from(
+                    "player_id,o_rapm,d_rapm,net_rapm,paired_possessions,stint_count\n",
+                );
+                for r in &report.rows {
+                    csv.push_str(&format!(
+                        "{},{},{},{},{},{}\n",
+                        r.player_id,
+                        r.o_rapm,
+                        r.d_rapm,
+                        r.net_rapm,
+                        r.paired_possessions,
+                        r.stint_count
+                    ));
+                }
+                std::fs::write(&path, csv)?;
+                println!("wrote {} rows to {}", report.rows.len(), path.display());
+            }
         }
 
         Commands::BootstrapCsv {
