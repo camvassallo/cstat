@@ -39,18 +39,21 @@
 //! season, because the served weight runs that long.
 //!
 //! Honesty caveats (printed with the report):
-//!  - The model leg's CamPom channel is point-in-time, but its team stats,
-//!    roster aggregates and rolling form are season aggregates (#274), so for
-//!    a historical November game the leg has seen the whole season. That makes
-//!    it look better early than it will live, which biases the fitted weight
-//!    on the preseason leg **down**.
+//!  - The model leg is built as of the day before each game with training's
+//!    definitions (#274): team strength, tempo, record, four factors, roster
+//!    and form. Until that rebuild, four factors, record, roster and form were
+//!    read whole-season, which cost the replayed leg 0.12 MAE pooled and 0.19
+//!    in November-December (`experiment_pit_remaining_leak.py`), so blend
+//!    constants fitted before it leaned toward the preseason leg. One input is
+//!    still not what training saw: the CamPom channel is exact to the day,
+//!    where training's lookup steps every 14 days.
 //!  - Historical `team_preseason_projection` rows are in-sample at Layer 2, so
 //!    the preseason leg looks somewhat better than it will live, biasing the
-//!    weight **up**. The two caveats push in opposite directions.
+//!    weight **up**.
 //!  - Needs `compute-projections --years …` to have run for each season.
 //!  - **By default the model leg is the served pit bundle, which trained on
-//!    every past season replayed here** (#468), so it is in-sample on top of
-//!    the #274 caveat above, and a fit that leans on it is optimistic.
+//!    every past season replayed here** (#468), so it is in-sample, and a fit
+//!    that leans on it is optimistic.
 //!    `--heldout` scores each such season with the walk-forward bundle in
 //!    `training/models/heldout/` that never saw it, the same routing the
 //!    `game-projections` sweep uses; the first trained-on season has no
@@ -728,9 +731,9 @@ pub async fn run(
         );
     }
     println!(
-        "  Caveats: the model leg's non-CamPom features are season aggregates (#274), which \
-         flatters it early and biases the fitted preseason weight down; historical preseason \
-         projections are in-sample at Layer 2, which biases it up."
+        "  Caveats: historical preseason projections are in-sample at Layer 2, which biases the \
+         fitted preseason weight up; the model leg's CamPom steps daily where training's steps \
+         every 14 days."
     );
     Ok(())
 }

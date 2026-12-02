@@ -85,13 +85,18 @@ pub async fn compute_pit_campom(
         SELECT
             tps.player_id,
             COUNT(*) AS gp,
-            SUM(tpgs.obpm * COALESCE(tpgs.possessions, 0))
-                / NULLIF(SUM(COALESCE(tpgs.possessions, 0)), 0) AS ogbpm,
-            SUM(tpgs.dbpm * COALESCE(tpgs.possessions, 0))
-                / NULLIF(SUM(COALESCE(tpgs.possessions, 0)), 0) AS dgbpm,
-            SUM(tpgs.usage * COALESCE(tpgs.minutes_pct, 0))
-                / NULLIF(SUM(COALESCE(tpgs.minutes_pct, 0)), 0) AS usg,
-            AVG(tpgs.minutes_pct) AS min_pct
+            -- In `numeric`, whose addition is exact: these sums run over a
+            -- season-wide join, and a float8 sum depends on the order the plan
+            -- feeds the rows in. A plan change between two nightly sweeps (fresh
+            -- statistics, say) then moved the last bits of `w_gbpm`, the
+            -- model's largest input, and a stored projection with it (#274).
+            (SUM((tpgs.obpm * COALESCE(tpgs.possessions, 0))::numeric)
+                / NULLIF(SUM(COALESCE(tpgs.possessions, 0)::numeric), 0))::float8 AS ogbpm,
+            (SUM((tpgs.dbpm * COALESCE(tpgs.possessions, 0))::numeric)
+                / NULLIF(SUM(COALESCE(tpgs.possessions, 0)::numeric), 0))::float8 AS dgbpm,
+            (SUM((tpgs.usage * COALESCE(tpgs.minutes_pct, 0))::numeric)
+                / NULLIF(SUM(COALESCE(tpgs.minutes_pct, 0)::numeric), 0))::float8 AS usg,
+            AVG(tpgs.minutes_pct::numeric)::float8 AS min_pct
         FROM torvik_player_game_stats tpgs
         JOIN torvik_player_stats tps
           ON tps.torvik_pid = tpgs.pid

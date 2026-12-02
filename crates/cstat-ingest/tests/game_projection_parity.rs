@@ -225,7 +225,7 @@ async fn batch_written_projections_match_the_live_path() {
 #[tokio::test]
 #[ignore = "requires a local DB with a played season and the ONNX bundles"]
 async fn pit_predictions_are_reproducible() {
-    // The point-in-time path was nondeterministic: `get_roster_agg_pit`
+    // The point-in-time path was nondeterministic: the old roster query
     // flattened a `HashMap` into the `pit` UNNEST arrays, and `HashMap`
     // iteration order varies between instances in one process, so Postgres
     // summed the minutes-weighted aggregates in a different order every call.

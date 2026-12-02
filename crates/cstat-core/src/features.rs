@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::inference::{NUM_FEATURES, TOTAL_NUM_FEATURES};
 use crate::pit_campom::{PitCamPom, compute_pit_campom};
+use crate::pit_roster::compute_pit_rosters;
 use crate::pit_team::{PitTeams, compute_pit_teams};
 
 /// One side of a matchup: which team, drawn from which season.
@@ -84,8 +85,8 @@ pub struct TeamStats {
 }
 
 impl TeamStats {
-    /// These stats with team strength as of a cutoff in place of the season's
-    /// final numbers.
+    /// These stats as of a cutoff in place of the season's final numbers: team
+    /// strength, tempo, record and four factors.
     ///
     /// Tempo is the team's possessions per game through the cutoff.
     ///
@@ -118,6 +119,23 @@ impl TeamStats {
         if let Some(tempo) = pit.tempo.get(&team) {
             stats.adj_tempo = Some(*tempo);
         }
+        // Record and four factors through the cutoff, as training builds them.
+        // A team with no game yet has none: 0-0 (a 0.5 win rate) and no four
+        // factors, where the stored row would be the whole season's.
+        let b = pit.box_stats.get(&team).cloned().unwrap_or_default();
+        stats.wins = b.wins as i32;
+        stats.losses = b.losses as i32;
+        stats.effective_fg_pct = b.effective_fg_pct;
+        stats.turnover_pct = b.turnover_pct;
+        stats.off_rebound_pct = b.off_rebound_pct;
+        stats.ft_rate = b.ft_rate;
+        stats.opp_effective_fg_pct = b.opp_effective_fg_pct;
+        stats.opp_turnover_pct = b.opp_turnover_pct;
+        stats.def_rebound_pct = b.def_rebound_pct;
+        stats.opp_ft_rate = b.opp_ft_rate;
+        stats.point_diff = b.point_diff;
+        stats.pythag_win_pct = b.pythag_win_pct;
+        stats.road_win_pct = b.road_win_pct;
         stats
     }
 
@@ -137,31 +155,31 @@ impl TeamStats {
 /// [`comparable_rosters`] — every field maps to 0.0 in the feature vector.
 #[derive(Debug, Default, Clone, sqlx::FromRow)]
 pub struct RosterAgg {
-    roster_size: Option<i64>,
-    w_ppg: Option<f64>,
-    w_rpg: Option<f64>,
-    w_apg: Option<f64>,
-    w_spg: Option<f64>,
-    w_bpg: Option<f64>,
-    w_topg: Option<f64>,
-    w_ts_pct: Option<f64>,
-    w_efg_pct: Option<f64>,
-    w_usage: Option<f64>,
-    w_player_sos: Option<f64>,
-    w_ortg: Option<f64>,
-    w_ast_pct: Option<f64>,
-    w_tov_pct: Option<f64>,
-    w_stl_pct: Option<f64>,
-    w_blk_pct: Option<f64>,
-    w_gbpm: Option<f64>,
-    w_ogbpm: Option<f64>,
-    w_dgbpm: Option<f64>,
-    star_ppg: Option<f64>,
-    star_gbpm: Option<f64>,
-    star_ogbpm: Option<f64>,
-    star_dgbpm: Option<f64>,
-    star_ortg: Option<f64>,
-    minutes_stddev: Option<f64>,
+    pub(crate) roster_size: Option<i64>,
+    pub(crate) w_ppg: Option<f64>,
+    pub(crate) w_rpg: Option<f64>,
+    pub(crate) w_apg: Option<f64>,
+    pub(crate) w_spg: Option<f64>,
+    pub(crate) w_bpg: Option<f64>,
+    pub(crate) w_topg: Option<f64>,
+    pub(crate) w_ts_pct: Option<f64>,
+    pub(crate) w_efg_pct: Option<f64>,
+    pub(crate) w_usage: Option<f64>,
+    pub(crate) w_player_sos: Option<f64>,
+    pub(crate) w_ortg: Option<f64>,
+    pub(crate) w_ast_pct: Option<f64>,
+    pub(crate) w_tov_pct: Option<f64>,
+    pub(crate) w_stl_pct: Option<f64>,
+    pub(crate) w_blk_pct: Option<f64>,
+    pub(crate) w_gbpm: Option<f64>,
+    pub(crate) w_ogbpm: Option<f64>,
+    pub(crate) w_dgbpm: Option<f64>,
+    pub(crate) star_ppg: Option<f64>,
+    pub(crate) star_gbpm: Option<f64>,
+    pub(crate) star_ogbpm: Option<f64>,
+    pub(crate) star_dgbpm: Option<f64>,
+    pub(crate) star_ortg: Option<f64>,
+    pub(crate) minutes_stddev: Option<f64>,
 }
 
 /// Neutralize the roster channel when it isn't comparably measured on both
@@ -196,10 +214,23 @@ fn comparable_rosters(home: RosterAgg, away: RosterAgg) -> (RosterAgg, RosterAgg
 /// Rolling form aggregates from recent `player_game_stats`.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RollingForm {
-    w_rolling_gs: Option<f64>,
-    w_rolling_ts: Option<f64>,
-    w_ppg_trend: Option<f64>,
-    w_gs_trend: Option<f64>,
+    pub(crate) w_rolling_gs: Option<f64>,
+    pub(crate) w_rolling_ts: Option<f64>,
+    pub(crate) w_ppg_trend: Option<f64>,
+    pub(crate) w_gs_trend: Option<f64>,
+}
+
+impl RollingForm {
+    /// No form: what training has for a team with no qualified player yet,
+    /// since its form is part of the roster aggregate. Every field reads 0.
+    pub(crate) fn empty() -> Self {
+        Self {
+            w_rolling_gs: None,
+            w_rolling_ts: None,
+            w_ppg_trend: None,
+            w_gs_trend: None,
+        }
+    }
 }
 
 pub async fn get_team_stats(
@@ -349,134 +380,6 @@ pub async fn get_roster_agg(
     .await
 }
 
-/// Roster aggregation with point-in-time CamPom values substituted for the
-/// season-aggregate `torvik_player_stats.gbpm/ogbpm/dgbpm` channel.
-///
-/// Identical to `get_roster_agg` except the impact join is fed by the
-/// caller-supplied `PitByPlayer` map (passed in as parallel UNNEST arrays)
-/// instead of the season-aggregate Torvik columns. Filter / weighting /
-/// star-pick logic is intentionally unchanged — only the leaky channel is
-/// swapped, matching the `pit_cam_v3` training variant the audit measured
-/// at AUC 0.785.
-pub async fn get_roster_agg_pit(
-    pool: &PgPool,
-    team_id: Uuid,
-    season: i32,
-    pit: &PitByPlayer,
-) -> Result<RosterAgg, sqlx::Error> {
-    // Flatten the map into parallel arrays for UNNEST. Players with no pit
-    // entry fall through the LEFT JOIN as NULL, matching how train-time
-    // unmapped Torvik rows behave.
-    //
-    // SORTED BY player_id, and that is load-bearing rather than tidiness.
-    // `HashMap` iteration order varies between instances in the same process
-    // (each `RandomState` gets its own seed), so an unsorted flatten hands
-    // Postgres the `pit` CTE in a different row order on every call. The
-    // minutes-weighted `SUM(...)` below then accumulates in a different order,
-    // and floating-point addition is not associative — the aggregates differ
-    // in their last bits. Those last bits are not harmless: a feature sitting
-    // on a LightGBM split threshold takes a different branch, and the served
-    // margin jumps a discrete amount. Measured before this sort, one 2026
-    // matchup returned 16.8 or 17.1 points from the *same* request depending
-    // on the run, and the neutral path (which builds two maps) produced four
-    // distinct answers across fifteen calls. A stable order makes the pit
-    // path reproducible, which is also what lets the precomputed
-    // `game_projections` row equal a live recomputation (#266).
-    let mut ordered: Vec<(&Uuid, &PitCamPom)> = pit.iter().collect();
-    ordered.sort_unstable_by_key(|(player_id, _)| *player_id);
-    let (pids, gbpms, ogbpms, dgbpms): (Vec<Uuid>, Vec<f64>, Vec<f64>, Vec<f64>) =
-        ordered.into_iter().fold(
-            (
-                Vec::with_capacity(pit.len()),
-                Vec::with_capacity(pit.len()),
-                Vec::with_capacity(pit.len()),
-                Vec::with_capacity(pit.len()),
-            ),
-            |(mut p, mut g, mut o, mut d), (player_id, cam)| {
-                p.push(*player_id);
-                g.push(cam.cam_gbpm_v3_no_sos);
-                o.push(cam.ogbpm);
-                d.push(cam.dgbpm);
-                (p, g, o, d)
-            },
-        );
-
-    sqlx::query_as::<_, RosterAgg>(
-        r#"
-        WITH pit AS (
-            SELECT * FROM UNNEST($3::uuid[], $4::float8[], $5::float8[], $6::float8[])
-                AS t(player_id, gbpm, ogbpm, dgbpm)
-        ),
-        qualified AS (
-            SELECT pss.*,
-                   pss.minutes_per_game * pss.games_played AS total_minutes,
-                   pit.gbpm   AS torvik_gbpm,
-                   pit.ogbpm  AS torvik_ogbpm,
-                   pit.dgbpm  AS torvik_dgbpm
-            FROM player_season_stats pss
-            LEFT JOIN pit ON pit.player_id = pss.player_id
-            WHERE pss.team_id = $1
-              AND pss.season = $2
-              AND pss.games_played >= 5
-              AND pss.minutes_per_game >= 10
-        ),
-        star AS (
-            SELECT ppg          AS star_ppg,
-                   torvik_gbpm  AS star_gbpm,
-                   torvik_ogbpm AS star_ogbpm,
-                   torvik_dgbpm AS star_dgbpm,
-                   offensive_rating AS star_ortg
-            FROM qualified
-            ORDER BY total_minutes DESC
-            LIMIT 1
-        ),
-        agg AS (
-            SELECT
-                COUNT(*)::bigint AS roster_size,
-                SUM(ppg * total_minutes)           / NULLIF(SUM(total_minutes), 0) AS w_ppg,
-                SUM(rpg * total_minutes)           / NULLIF(SUM(total_minutes), 0) AS w_rpg,
-                SUM(apg * total_minutes)           / NULLIF(SUM(total_minutes), 0) AS w_apg,
-                SUM(spg * total_minutes)           / NULLIF(SUM(total_minutes), 0) AS w_spg,
-                SUM(bpg * total_minutes)           / NULLIF(SUM(total_minutes), 0) AS w_bpg,
-                SUM(topg * total_minutes)          / NULLIF(SUM(total_minutes), 0) AS w_topg,
-                SUM(true_shooting_pct * total_minutes)  / NULLIF(SUM(total_minutes), 0) AS w_ts_pct,
-                SUM(effective_fg_pct * total_minutes)   / NULLIF(SUM(total_minutes), 0) AS w_efg_pct,
-                SUM(usage_rate * total_minutes)    / NULLIF(SUM(total_minutes), 0) AS w_usage,
-                SUM(player_sos * total_minutes)    / NULLIF(SUM(total_minutes), 0) AS w_player_sos,
-                SUM(offensive_rating * total_minutes)   / NULLIF(SUM(total_minutes), 0) AS w_ortg,
-                SUM(ast_pct * total_minutes)       / NULLIF(SUM(total_minutes), 0) AS w_ast_pct,
-                SUM(tov_pct * total_minutes)       / NULLIF(SUM(total_minutes), 0) AS w_tov_pct,
-                SUM(stl_pct * total_minutes)       / NULLIF(SUM(total_minutes), 0) AS w_stl_pct,
-                SUM(blk_pct * total_minutes)       / NULLIF(SUM(total_minutes), 0) AS w_blk_pct,
-                SUM(torvik_gbpm  * total_minutes)  / NULLIF(SUM(CASE WHEN torvik_gbpm  IS NOT NULL THEN total_minutes END), 0) AS w_gbpm,
-                SUM(torvik_ogbpm * total_minutes)  / NULLIF(SUM(CASE WHEN torvik_ogbpm IS NOT NULL THEN total_minutes END), 0) AS w_ogbpm,
-                SUM(torvik_dgbpm * total_minutes)  / NULLIF(SUM(CASE WHEN torvik_dgbpm IS NOT NULL THEN total_minutes END), 0) AS w_dgbpm,
-                STDDEV(minutes_per_game) AS minutes_stddev
-            FROM qualified
-        )
-        SELECT agg.*, star.*
-        -- LEFT JOIN (not CROSS JOIN) so `agg`'s always-present single row
-        -- survives when `star` is empty. `star` yields zero rows whenever no
-        -- player clears the >=5 GP / >=10 MPG gate (every team in the opening
-        -- ~2 weeks of a season), and a CROSS JOIN with an empty side collapses
-        -- to zero rows -> fetch_one RowNotFound -> the whole matchup prediction
-        -- is suppressed even though team_season_stats / rolling-form exist. With
-        -- the LEFT JOIN the row survives with roster_size 0 and NULL star_*/w_*
-        -- columns; `comparable_rosters` then neutralizes the roster channel when
-        -- only one side is empty, and the preseason blend carries early games.
-        FROM agg LEFT JOIN star ON true
-        "#,
-    )
-    .bind(team_id)
-    .bind(season)
-    .bind(&pids)
-    .bind(&gbpms)
-    .bind(&ogbpms)
-    .bind(&dgbpms)
-    .fetch_one(pool)
-    .await
-}
-
 pub async fn get_rolling_form(
     pool: &PgPool,
     team_id: Uuid,
@@ -570,22 +473,27 @@ pub async fn build_all_features(
     build_all_features_inner(pool, home, away, is_neutral, is_conference, None).await
 }
 
-/// Point-in-time companion to `build_all_features`. Roster impact (gbpm /
-/// ogbpm / dgbpm, team-weighted and star) is rebuilt by aggregating
-/// `torvik_player_game_stats` up to `as_of_date` instead of reading the
-/// season-aggregate `torvik_player_stats` columns.
+/// Point-in-time companion to `build_all_features`: every input as of
+/// `as_of_date`, built the way `training/features.py` builds the frame the
+/// point-in-time models were trained on (#274).
 ///
-/// **Team strength is point-in-time too**: Elo, adjusted offense, defense and
-/// margin, SOS and tempo come from [`compute_pit_teams`]. The rest, four
-/// factors, record, the non-CamPom roster aggregates and rolling form, are
-/// still read whole-season. `training/features.py` builds those pre-game, so
-/// this vector is not quite the training frame, but swapping them showed no
-/// measurable effect on 2024, 2025 or 2026 (#274). Tempo did: the final-season
-/// figure held the totals model 2.5 points low on 2025.
+///  - Team strength (Elo, adjusted offense, defense and margin, SOS) and tempo,
+///    record and four factors come from [`compute_pit_teams`].
+///  - Roster aggregates and rolling form come from
+///    [`crate::pit_roster::compute_pit_rosters`]: who has played through the
+///    cutoff, their per-game means, training's qualification and weights.
+///  - The CamPom channel comes from [`build_pit_by_player`].
 ///
-/// Unaffected for an *upcoming* game: with `as_of_date = None` the caller takes
-/// `build_all_features`, where season-to-date and "everything before today" are
-/// the same thing and the frame does match training.
+/// Before #274 the roster, form, record and four factors were read from the
+/// season tables, which both described how the season ended and defined the
+/// numbers differently from training. That cost a walk-forward model 0.12 MAE
+/// and about 2 points against the spread on 2022-2026, 0.19 MAE in
+/// November-December (`experiment_pit_remaining_leak.py`).
+///
+/// Since #514 this is also the in-season path for an unplayed game (cutoff
+/// today), so the live vector is training's definition too. `as_of_date =
+/// None` (`build_all_features`) still reads the season tables, for a finished
+/// season or a cross-era matchup.
 ///
 /// Pair with `Predictor::predict_pit` to keep the model that receives
 /// these features the one that was trained on them.
@@ -643,35 +551,50 @@ async fn build_all_features_inner(
         None => None,
     };
 
-    let (home_ts, away_ts, home_roster, away_roster, home_form, away_form) = match &pit_map {
-        Some(map) => tokio::try_join!(
-            get_team_stats(pool, home.id, home.season),
-            get_team_stats(pool, away.id, away.season),
-            get_roster_agg_pit(pool, home.id, home.season, map),
-            get_roster_agg_pit(pool, away.id, away.season, map),
-            get_rolling_form(pool, home.id, home.season),
-            get_rolling_form(pool, away.id, away.season),
-        )?,
-        None => tokio::try_join!(
-            get_team_stats(pool, home.id, home.season),
-            get_team_stats(pool, away.id, away.season),
-            get_roster_agg(pool, home.id, home.season),
-            get_roster_agg(pool, away.id, away.season),
-            get_rolling_form(pool, home.id, home.season),
-            get_rolling_form(pool, away.id, away.season),
-        )?,
-    };
-
-    let (home_ts, away_ts) = match as_of_date {
-        Some(d) => {
-            let pit = compute_pit_teams(pool, home.season, d).await?;
-            (
-                home_ts.at_cutoff(home.id, &pit),
-                away_ts.at_cutoff(away.id, &pit),
-            )
-        }
-        None => (home_ts, away_ts),
-    };
+    let (home_ts, away_ts, home_roster, away_roster, home_form, away_form) =
+        match (as_of_date, &pit_map) {
+            (Some(d), Some(map)) => {
+                // The stored row is still read: a team with no box-score
+                // numbers has no data, and `at_cutoff` keeps its season tempo
+                // and Elo when the cutoff has none.
+                let (home_ts, away_ts, pit) = tokio::try_join!(
+                    get_team_stats(pool, home.id, home.season),
+                    get_team_stats(pool, away.id, away.season),
+                    compute_pit_teams(pool, home.season, d),
+                )?;
+                let mut rosters = compute_pit_rosters(
+                    pool,
+                    home.season,
+                    d,
+                    &[home.id, away.id],
+                    map,
+                    &pit.margins(),
+                )
+                .await?;
+                let (home_roster, home_form) = rosters
+                    .remove(&home.id)
+                    .unwrap_or_else(|| (RosterAgg::default(), RollingForm::empty()));
+                let (away_roster, away_form) = rosters
+                    .remove(&away.id)
+                    .unwrap_or_else(|| (RosterAgg::default(), RollingForm::empty()));
+                (
+                    home_ts.at_cutoff(home.id, &pit),
+                    away_ts.at_cutoff(away.id, &pit),
+                    home_roster,
+                    away_roster,
+                    home_form,
+                    away_form,
+                )
+            }
+            _ => tokio::try_join!(
+                get_team_stats(pool, home.id, home.season),
+                get_team_stats(pool, away.id, away.season),
+                get_roster_agg(pool, home.id, home.season),
+                get_roster_agg(pool, away.id, away.season),
+                get_rolling_form(pool, home.id, home.season),
+                get_rolling_form(pool, away.id, away.season),
+            )?,
+        };
 
     Ok(assemble_features(
         &home_ts,
