@@ -42,9 +42,10 @@ use crate::AppState;
 /// night instead (docs/natstat_migration_plan.md §4.5 step 5). A NatStat
 /// outage CBBD covers keeps the site fresh, so it is not a 503 here (the
 /// nightly's Slack post still says DEGRADED); a night with neither source is.
-/// `elo` is still NatStat's alone, so a NatStat outage past 36h still turns
-/// this endpoint red through it until Elo moves (§4.5 step 6).
-const SERVED_CRITICAL: &[&str] = &["box_scores", "elo", "torvik", "torvik_games", "compute"];
+/// `elo` is not here: it archives NatStat's Elo log, which nothing served
+/// reads since the game models moved to the in-house rating (§4.5 step 6).
+/// That rating is written by `compute`, so `compute` answers for it.
+const SERVED_CRITICAL: &[&str] = &["box_scores", "torvik", "torvik_games", "compute"];
 
 /// A served-critical step a ledger written before it existed cannot hold yet,
 /// and the step that answers for it until the first run records it: until the
@@ -257,6 +258,8 @@ mod tests {
         assert!(!after.contains(&"player_perfs") && !after.contains(&"team_perfs"));
         // An empty ledger reports `box_scores` itself missing.
         assert!(critical_steps(&set(&[])).contains(&"box_scores"));
+        // NatStat's Elo archive is never critical: the served Elo is in-house.
+        assert!(!before.contains(&"elo") && !after.contains(&"elo"));
     }
 
     #[test]

@@ -4,8 +4,8 @@
 //! so it must land on the stored season ratings and the stored Elo. Before that
 //! it must see nothing later than the cutoff.
 //!
-//! Gated `#[ignore]`: needs a database with a played season and `team_elo_games`
-//! loaded. `PIT_DUMP=path` also writes every cutoff in the season as CSV, to
+//! Gated `#[ignore]`: needs a database with a played season and `team_game_elo`
+//! computed. `PIT_DUMP=path` also writes every cutoff in the season as CSV, to
 //! compare with the training frame.
 //!   DATABASE_URL=... cargo test -p cstat-core --test pit_team_parity -- --ignored --nocapture
 
@@ -115,13 +115,14 @@ async fn a_cutoff_sees_nothing_after_it() {
     assert_eq!(pit.tempo.len() as i64, boxed);
     assert!(pit.tempo.values().all(|t| (50.0..100.0).contains(t)));
 
-    // Each team's Elo at the cutoff is its rating before its next game.
+    // Each team's Elo at the cutoff is its in-house rating before its next
+    // game: what the training frame reads. Only a team playing twice on one
+    // day can differ.
     let next: Vec<(Uuid, f64)> = sqlx::query_as(
-        "SELECT DISTINCT ON (t.id) t.id, e.elo_after - e.elo_change
-           FROM team_elo_games e
-           JOIN teams t ON t.natstat_id = e.team_code AND t.season = e.season
+        "SELECT DISTINCT ON (e.team_id) e.team_id, e.elo_before
+           FROM team_game_elo e
           WHERE e.season = $1 AND e.game_date > $2
-          ORDER BY t.id, e.game_date, e.season_games",
+          ORDER BY e.team_id, e.game_date, e.game_id",
     )
     .bind(season)
     .bind(cutoff)
@@ -131,10 +132,10 @@ async fn a_cutoff_sees_nothing_after_it() {
     assert!(next.len() > 200);
     let matched = next
         .iter()
-        .filter(|(team, before)| pit.elo.get(team).is_some_and(|e| (e - before).abs() <= 1.0))
+        .filter(|(team, before)| pit.elo.get(team).is_some_and(|e| (e - before).abs() < 1e-9))
         .count();
     assert!(
-        matched as f64 / next.len() as f64 > 0.98,
+        matched as f64 / next.len() as f64 > 0.99,
         "{matched} of {} teams carried their rating to the next game",
         next.len()
     );
