@@ -620,6 +620,38 @@ Its fixtures are NatStat-shaped `api_cache` rows. Once ingestion reads CBBD, the
 harness needs CBBD-shaped fixtures, or it tests a path prod no longer runs. Do this
 with step 5 of §4.5, not after.
 
+### 4.9 Neutral site and venue for unplayed games
+
+NatStat leaves `is_neutral_site` false on every game it has only scheduled, so
+`compute_derived_game_fields` (`compute.rs`, #400) infers it: a home game at a
+`venue_code` where the host did not host a non-neutral game in the baseline season is
+promoted to neutral. The inference is only as good as NatStat's venue, and NatStat's
+scheduled venues are wrong in places. In 2026-27 it lists 8 of Duke's ACC home games
+(Pittsburgh, Stanford, Notre Dame, Miami, North Carolina, Florida State, NC State,
+Virginia) at Capital One Arena (venue 486) instead of Cameron (283). All 8 are promoted
+to neutral, show as (N) on the team page and are projected without Duke's home edge,
+about 3 points each. CBBD's `/games` and ESPN both have them at Cameron and not
+neutral.
+
+Replacement: take `neutralSite` (and `venue`, for display) from CBBD `/games` for every
+game matched to a CBBD game, and keep the venue inference only for games CBBD does not
+have. Pieces:
+
+- **Store it.** `cbbd::Game` already deserializes `neutral_site` and `venue`;
+  `cbbd_games` stores `neutral_site` but not `venue`, and the shadow ingest only covers
+  the last two days. `cbbd_schedule` already reads `/games` from today to the season's
+  end, so it is the place to persist both for unplayed games, at no extra quota.
+- **Apply it.** In compute, set `games.is_neutral_site` from the matched CBBD game
+  (through `games.espn_id` = `cbbd_games.espn_event_id`) for unplayed games of the
+  current season, both directions: CBBD saying home must be able to clear a promotion,
+  which the NatStat-only rule deliberately cannot do (it is promote-only).
+- **Played seasons stay as they are.** NatStat's flags for played games are measured
+  sound (2-10 disagreements a season out of ~6,200) and the game models train on them;
+  do not rewrite history from a second source without a parity check first.
+- **Trust check.** CBBD's future dates are stale about half the time they differ from
+  NatStat's; spot-check its future venues against ESPN's game summary before relying on
+  them, the way `cbbd_schedule` already confirms dates.
+
 ## 5. Shadow-run acceptance and retiring NatStat
 
 Run the shadow ingest and the parity report nightly for **at least three weeks of
