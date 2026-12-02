@@ -532,7 +532,7 @@ marginal value over (c) is small.
 The current season is refitted every night on prod by `cstat_core::rapm`, a Rust port of
 `training/rapm.py`'s pooled mode (§10.7), as the nightly's best-effort `rapm` step after
 `compute_all`. Same window, decay, lambda, career chaining, paired-stint filter and
-output columns. The ridge is solved by preconditioned conjugate gradient on the centered
+output columns, with one difference: careers are chained over the target's own window, where a default all-seasons `rapm.py` run chains over every season any target touches, so two ids can link there only through a season outside the window. The parity figures below compare against `rapm.py --seasons <target>`. The ridge is solved by preconditioned conjugate gradient on the centered
 normal equations. On the same 2024-2026 data both give the same 4,902 players, with
 coefficients within 1e-8 of `rapm.py` solved to a tight tolerance and within 0.002 of
 `rapm.py` at sklearn's default tolerance. Possession and stint totals match exactly.
@@ -542,8 +542,11 @@ coefficients, so a change to one fit fails CI until the other matches.
 Prod holds play-by-play only for the seasons it has ingested, so the prior window
 seasons come from `rapm_stint_history` (migration 082): the fit's own grouped
 observations, one row per (team, lineup, opponent lineup, home offense) per season.
-Grouping drops the game, which leaves weighted least squares unchanged (tested). A
-window season in neither table fails the step instead of fitting a shorter window.
+Grouping drops the game, which leaves weighted least squares unchanged (tested). An
+earlier window season is read from the history table whenever it has rows, so a fragment of
+stints on prod cannot replace the full season. A window season in neither table fails the
+step instead of fitting a shorter window, and so do history rows naming player ids the
+database's `players` lacks, since those players would silently lose their pooling.
 `rapm.py` stays the tool for historical seasons and for the `--single` comparison.
 
 

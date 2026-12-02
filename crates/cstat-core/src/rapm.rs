@@ -72,6 +72,18 @@ pub enum RapmError {
     )]
     MissingWindowSeason { target: i32, season: i32 },
     #[error(
+        "rapm_stint_history {season} names {missing} player ids this database's `players` \
+         has no {season} row for; it was built on a database whose ids do not match. \
+         Rebuild it where the ids match and push it again"
+    )]
+    UnknownHistoryPlayers { season: i32, missing: usize },
+    #[error(
+        "season {season} has no paired stints in lineup_stints; refusing to clear its \
+         rapm_stint_history rows. Run --build-history on the database that has its \
+         play-by-play"
+    )]
+    NoStintsToBuild { season: i32 },
+    #[error(
         "RAPM solve did not converge: relative residual {residual:e} after {iterations} iterations"
     )]
     NoConvergence { residual: f64, iterations: usize },
@@ -429,27 +441,42 @@ impl fmt::Display for SeasonSource {
     }
 }
 
+/// The target season always comes from `lineup_stints`, which the nightly
+/// has just rebuilt. An earlier window season comes from `rapm_stint_history`
+/// when it has rows for it: that table holds the whole season by
+/// construction, while stints for a past season on prod could be a fragment
+/// (one hand-run date), which would otherwise replace the full season quietly.
+/// Without history rows, an earlier season falls back to its stints, which is
+/// the laptop's case for every season but the two the table carries.
 async fn load_season(
     pool: &PgPool,
     target: i32,
     season: i32,
 ) -> Result<(SeasonSource, Vec<Observation>), RapmError> {
-    if has_stints(pool, season).await? {
-        let rows = stints_rows(pool, season).await?;
-        return Ok((SeasonSource::Stints, to_observations(season, rows)));
+    let history = if season == target {
+        Vec::new()
+    } else {
+        history_rows(pool, season).await?
+    };
+    if history.is_empty() {
+        if has_stints(pool, season).await? {
+            let rows = stints_rows(pool, season).await?;
+            return Ok((SeasonSource::Stints, to_observations(season, rows)));
+        }
+        return Err(RapmError::MissingWindowSeason { target, season });
     }
-    let rows: Vec<ObsRow> = sqlx::query_as(
+    Ok((SeasonSource::History, to_observations(season, history)))
+}
+
+async fn history_rows(pool: &PgPool, season: i32) -> Result<Vec<ObsRow>, sqlx::Error> {
+    sqlx::query_as(
         "SELECT team_id, lineup, opp_lineup, home_offense, points_for, possessions_for,
                 stints::int8
            FROM rapm_stint_history WHERE season = $1",
     )
     .bind(season)
     .fetch_all(pool)
-    .await?;
-    if rows.is_empty() {
-        return Err(RapmError::MissingWindowSeason { target, season });
-    }
-    Ok((SeasonSource::History, to_observations(season, rows)))
+    .await
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -466,7 +493,7 @@ pub struct RapmRow {
 pub struct RapmReport {
     pub season: i32,
     /// Each window season and where it was read from; empty when the target
-    /// season has no paired stints yet and nothing was fitted.
+    /// season has no paired stints yet or is in no window, and nothing was fitted.
     pub window: Vec<(i32, SeasonSource, usize)>,
     pub careers: usize,
     pub intercept: f64,
@@ -481,7 +508,7 @@ impl fmt::Display for RapmReport {
         if self.window.is_empty() {
             return write!(
                 f,
-                "RAPM {}: no paired stints yet, nothing fitted",
+                "RAPM {}: nothing fitted (no paired stints yet, or a season no window includes)",
                 self.season
             );
         }
@@ -536,6 +563,13 @@ pub async fn refresh_season(
         .fetch_all(pool)
         .await?;
     let window = window_seasons(season, &game_seasons.into_iter().collect());
+    if !window.contains(&season) {
+        // A CORRUPT_SEASONS year has stints (the lineups capture) but is in
+        // no window, its own included. Fitting would find none of its players
+        // and the write would clear the season, so do nothing, as rapm.py does.
+        info!("{report}");
+        return Ok(report);
+    }
 
     let mut observations = Vec::new();
     let mut target_players: HashSet<Uuid> = HashSet::new();
@@ -565,6 +599,33 @@ pub async fn refresh_season(
     .fetch_all(pool)
     .await?;
     let careers = career_map(&keys);
+
+    // Player ids are minted per database. History rows pushed from a database
+    // whose ids differ from this one's would still fit, but those players would
+    // never chain to their current career, and their numbers would quietly lose
+    // the pooling. Nothing else checks it: the push's id check covers `uuid`
+    // columns, not the lineup arrays.
+    for (s, source, _) in &report.window {
+        if *source != SeasonSource::History {
+            continue;
+        }
+        let missing: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM (
+                 SELECT DISTINCT unnest(lineup || opp_lineup) AS id
+                   FROM rapm_stint_history WHERE season = $1
+             ) h
+             WHERE NOT EXISTS (SELECT 1 FROM players p WHERE p.id = h.id AND p.season = $1)",
+        )
+        .bind(s)
+        .fetch_one(pool)
+        .await?;
+        if missing > 0 {
+            return Err(RapmError::UnknownHistoryPlayers {
+                season: *s,
+                missing: missing as usize,
+            });
+        }
+    }
 
     let fit = fit_window(&observations, &careers, POOLED_DECAY, POOLED_LAMBDA)?;
     report.careers = fit.effects.len();
@@ -641,9 +702,15 @@ async fn write_season(pool: &PgPool, season: i32, rows: &[RapmRow]) -> Result<()
 
 /// Rebuild `rapm_stint_history` for `seasons` from this database's
 /// `lineup_stints`. Run where the play-by-play lives (the laptop), then push
-/// the table. A season with no paired stints is cleared, not skipped, so the
-/// table never keeps rows this database can no longer reproduce.
-pub async fn build_history(pool: &PgPool, seasons: &[i32]) -> Result<Vec<(i32, u64)>, sqlx::Error> {
+/// the table. A season with no paired stints here is refused before anything
+/// is deleted: on prod, which holds no past play-by-play, a rebuild would
+/// otherwise wipe the only copy and fail every nightly after it.
+pub async fn build_history(pool: &PgPool, seasons: &[i32]) -> Result<Vec<(i32, u64)>, RapmError> {
+    for &season in seasons {
+        if !has_stints(pool, season).await? {
+            return Err(RapmError::NoStintsToBuild { season });
+        }
+    }
     let mut out = Vec::new();
     for &season in seasons {
         let mut tx = pool.begin().await?;
