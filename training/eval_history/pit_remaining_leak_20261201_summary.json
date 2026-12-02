@@ -1,0 +1,1164 @@
+{
+  "seasons": [
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "by_season": {
+    "2022": {
+      "line_mae": 8.440178571428572,
+      "lined": 3920,
+      "variants": {
+        "honest": {
+          "all": {
+            "games": 3972,
+            "mae": 8.462419567344682,
+            "ats": 0.5396538362180315,
+            "ats_se": 0.008011029165511293,
+            "bets": 3871,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 8.828900563639968,
+            "ats": 0.538109756097561,
+            "ats_se": 0.019464932762651644,
+            "bets": 656,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.386315426125561,
+            "ats": 0.5399688958009331,
+            "ats_se": 0.008789971795071393,
+            "bets": 3215,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          }
+        },
+        "record leaked": {
+          "all": {
+            "games": 3972,
+            "mae": 8.483173777684529,
+            "ats": 0.5427538103849134,
+            "ats_se": 0.008006909178968548,
+            "bets": 3871,
+            "sides_changed": 92,
+            "changed_net_vs_honest": 12.0,
+            "mean_abs_shift": 0.17514091038218135
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 8.878126105794841,
+            "ats": 0.5350609756097561,
+            "ats_se": 0.019473666083082153,
+            "bets": 656,
+            "sides_changed": 22,
+            "changed_net_vs_honest": -2.0,
+            "mean_abs_shift": 0.33187244211024364
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.401157225510817,
+            "ats": 0.5443234836702955,
+            "ats_se": 0.00878347502580122,
+            "bets": 3215,
+            "sides_changed": 70,
+            "changed_net_vs_honest": 14.0,
+            "mean_abs_shift": 0.14259374219420126
+          }
+        },
+        "four factors leaked": {
+          "all": {
+            "games": 3972,
+            "mae": 8.492020910583546,
+            "ats": 0.5313872384396797,
+            "ats_se": 0.008020492374151731,
+            "bets": 3871,
+            "sides_changed": 208,
+            "changed_net_vs_honest": -32.0,
+            "mean_abs_shift": 0.373445063361751
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 8.87336348426345,
+            "ats": 0.5198170731707317,
+            "ats_se": 0.019506381210863153,
+            "bets": 656,
+            "sides_changed": 50,
+            "changed_net_vs_honest": -12.0,
+            "mean_abs_shift": 0.6589301179103195
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.41283058591849,
+            "ats": 0.5337480559875584,
+            "ats_se": 0.008798081734884299,
+            "bets": 3215,
+            "sides_changed": 158,
+            "changed_net_vs_honest": -20.0,
+            "mean_abs_shift": 0.314160693566472
+          }
+        },
+        "roster leaked": {
+          "all": {
+            "games": 3972,
+            "mae": 8.544962296878746,
+            "ats": 0.5244122965641953,
+            "ats_se": 0.008026757753617107,
+            "bets": 3871,
+            "sides_changed": 303,
+            "changed_net_vs_honest": -59.0,
+            "mean_abs_shift": 0.5401419575211115
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 8.95455321453678,
+            "ats": 0.5076219512195121,
+            "ats_se": 0.0195194519091794,
+            "bets": 656,
+            "sides_changed": 64,
+            "changed_net_vs_honest": -20.0,
+            "mean_abs_shift": 0.8936392977653889
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.45990586733772,
+            "ats": 0.5278382581648523,
+            "ats_se": 0.008804513040801546,
+            "bets": 3215,
+            "sides_changed": 239,
+            "changed_net_vs_honest": -39.0,
+            "mean_abs_shift": 0.4667340270295208
+          }
+        },
+        "form leaked": {
+          "all": {
+            "games": 3972,
+            "mae": 8.453939920419817,
+            "ats": 0.5448204598295014,
+            "ats_se": 0.00800398903358006,
+            "bets": 3871,
+            "sides_changed": 221,
+            "changed_net_vs_honest": 20.0,
+            "mean_abs_shift": 0.3690525531181944
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 8.835233200382659,
+            "ats": 0.5411585365853658,
+            "ats_se": 0.01945546724159163,
+            "bets": 656,
+            "sides_changed": 29,
+            "changed_net_vs_honest": 2.0,
+            "mean_abs_shift": 0.44527815507962387
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.374759832181866,
+            "ats": 0.5455676516329705,
+            "ats_se": 0.008781494559303212,
+            "bets": 3215,
+            "sides_changed": 192,
+            "changed_net_vs_honest": 18.0,
+            "mean_abs_shift": 0.3532233995336227
+          }
+        },
+        "all still-served leaked": {
+          "all": {
+            "games": 3972,
+            "mae": 8.579836948415096,
+            "ats": 0.5187290105915784,
+            "ats_se": 0.008030702261140922,
+            "bets": 3871,
+            "sides_changed": 479,
+            "changed_net_vs_honest": -81.0,
+            "mean_abs_shift": 0.8199476959384936
+          },
+          "nov_dec": {
+            "games": 683,
+            "mae": 9.04225333526594,
+            "ats": 0.49390243902439024,
+            "ats_se": 0.019520268537227416,
+            "bets": 656,
+            "sides_changed": 105,
+            "changed_net_vs_honest": -29.0,
+            "mean_abs_shift": 1.2923208910323392
+          },
+          "jan_on": {
+            "games": 3289,
+            "mae": 8.483810681398031,
+            "ats": 0.5237947122861586,
+            "ats_se": 0.008808200118132162,
+            "bets": 3215,
+            "sides_changed": 374,
+            "changed_net_vs_honest": -52.0,
+            "mean_abs_shift": 0.7218537791707537
+          }
+        }
+      }
+    },
+    "2023": {
+      "line_mae": 8.647785547785547,
+      "lined": 4290,
+      "variants": {
+        "honest": {
+          "all": {
+            "games": 4323,
+            "mae": 8.596998411531045,
+            "ats": 0.5444444444444444,
+            "ats_se": 0.007657328438041799,
+            "bets": 4230,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.666424167047985,
+            "ats": 0.5578378378378378,
+            "ats_se": 0.016329538300162684,
+            "bets": 925,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.577286198203396,
+            "ats": 0.5406959152798789,
+            "ats_se": 0.008668440375376778,
+            "bets": 3305,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          }
+        },
+        "record leaked": {
+          "all": {
+            "games": 4323,
+            "mae": 8.601391737925443,
+            "ats": 0.5416075650118203,
+            "ats_se": 0.007661095887476726,
+            "bets": 4230,
+            "sides_changed": 32,
+            "changed_net_vs_honest": -12.0,
+            "mean_abs_shift": 0.045986217195284826
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.671353523957286,
+            "ats": 0.5491891891891892,
+            "ats_se": 0.016360150123771337,
+            "bets": 925,
+            "sides_changed": 14,
+            "changed_net_vs_honest": -8.0,
+            "mean_abs_shift": 0.09916256192991485
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.58152732822944,
+            "ats": 0.5394856278366112,
+            "ats_se": 0.008670133847655572,
+            "bets": 3305,
+            "sides_changed": 18,
+            "changed_net_vs_honest": -4.0,
+            "mean_abs_shift": 0.03088773618361084
+          }
+        },
+        "four factors leaked": {
+          "all": {
+            "games": 4323,
+            "mae": 8.629482682596473,
+            "ats": 0.5392434988179668,
+            "ats_se": 0.007664044383494962,
+            "bets": 4230,
+            "sides_changed": 114,
+            "changed_net_vs_honest": -22.0,
+            "mean_abs_shift": 0.17971495888847636
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.716512397735432,
+            "ats": 0.5416216216216216,
+            "ats_se": 0.01638284008687094,
+            "bets": 925,
+            "sides_changed": 39,
+            "changed_net_vs_honest": -15.0,
+            "mean_abs_shift": 0.2949683083820489
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.604772136807092,
+            "ats": 0.5385779122541604,
+            "ats_se": 0.008671370193028417,
+            "bets": 3305,
+            "sides_changed": 75,
+            "changed_net_vs_honest": -7.0,
+            "mean_abs_shift": 0.14699081213592055
+          }
+        },
+        "roster leaked": {
+          "all": {
+            "games": 4323,
+            "mae": 8.640809132445591,
+            "ats": 0.5342789598108747,
+            "ats_se": 0.007669671827215496,
+            "bets": 4230,
+            "sides_changed": 171,
+            "changed_net_vs_honest": -43.0,
+            "mean_abs_shift": 0.2569985329583125
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.742041828026705,
+            "ats": 0.5318918918918919,
+            "ats_se": 0.01640642284352689,
+            "bets": 925,
+            "sides_changed": 52,
+            "changed_net_vs_honest": -24.0,
+            "mean_abs_shift": 0.40358059966726656
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.612065901980625,
+            "ats": 0.534947049924357,
+            "ats_se": 0.00867602647014263,
+            "bets": 3305,
+            "sides_changed": 119,
+            "changed_net_vs_honest": -19.0,
+            "mean_abs_shift": 0.21537915197412477
+          }
+        },
+        "form leaked": {
+          "all": {
+            "games": 4323,
+            "mae": 8.60007866959733,
+            "ats": 0.5406619385342789,
+            "ats_se": 0.007662296114004227,
+            "bets": 4230,
+            "sides_changed": 69,
+            "changed_net_vs_honest": -16.0,
+            "mean_abs_shift": 0.0947595393153918
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.669568994676814,
+            "ats": 0.5437837837837838,
+            "ats_se": 0.01637674621273399,
+            "bets": 925,
+            "sides_changed": 17,
+            "changed_net_vs_honest": -13.0,
+            "mean_abs_shift": 0.11509916024382158
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.580348122886313,
+            "ats": 0.5397881996974281,
+            "ats_se": 0.008669715303208063,
+            "bets": 3305,
+            "sides_changed": 52,
+            "changed_net_vs_honest": -3.0,
+            "mean_abs_shift": 0.08898446429086587
+          }
+        },
+        "all still-served leaked": {
+          "all": {
+            "games": 4323,
+            "mae": 8.680195991703151,
+            "ats": 0.5283687943262412,
+            "ats_se": 0.007675376050704887,
+            "bets": 4230,
+            "sides_changed": 285,
+            "changed_net_vs_honest": -68.0,
+            "mean_abs_shift": 0.3749525726984844
+          },
+          "nov_dec": {
+            "games": 956,
+            "mae": 8.797432373771004,
+            "ats": 0.5178378378378379,
+            "ats_se": 0.01642943342745939,
+            "bets": 925,
+            "sides_changed": 78,
+            "changed_net_vs_honest": -37.0,
+            "mean_abs_shift": 0.5835713686317194
+          },
+          "jan_on": {
+            "games": 3367,
+            "mae": 8.646908797982665,
+            "ats": 0.5313161875945537,
+            "ats_se": 0.008680220728151037,
+            "bets": 3305,
+            "sides_changed": 207,
+            "changed_net_vs_honest": -31.0,
+            "mean_abs_shift": 0.3157189614979579
+          }
+        }
+      }
+    },
+    "2024": {
+      "line_mae": 8.785044591813401,
+      "lined": 4373,
+      "variants": {
+        "honest": {
+          "all": {
+            "games": 4373,
+            "mae": 8.69421231078009,
+            "ats": 0.5545750116117046,
+            "ats_se": 0.0075740893555041175,
+            "bets": 4306,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 8.848553718012832,
+            "ats": 0.5726290516206483,
+            "ats_se": 0.017140231621796766,
+            "bets": 833,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.657137106036433,
+            "ats": 0.5502447451770803,
+            "ats_se": 0.008441384514746157,
+            "bets": 3473,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          }
+        },
+        "record leaked": {
+          "all": {
+            "games": 4373,
+            "mae": 8.711488994952868,
+            "ats": 0.5522526706920576,
+            "ats_se": 0.007577891830201454,
+            "bets": 4306,
+            "sides_changed": 70,
+            "changed_net_vs_honest": -10.0,
+            "mean_abs_shift": 0.08852557209889356
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 8.887401810864617,
+            "ats": 0.5690276110444178,
+            "ats_se": 0.017158088083783607,
+            "bets": 833,
+            "sides_changed": 25,
+            "changed_net_vs_honest": -3.0,
+            "mean_abs_shift": 0.18154344159906638
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.66923200258836,
+            "ats": 0.5482291966599482,
+            "ats_se": 0.008444768894323301,
+            "bets": 3473,
+            "sides_changed": 45,
+            "changed_net_vs_honest": -7.0,
+            "mean_abs_shift": 0.06618123419003184
+          }
+        },
+        "four factors leaked": {
+          "all": {
+            "games": 4373,
+            "mae": 8.733006512663875,
+            "ats": 0.5506270320483047,
+            "ats_se": 0.007580454117804324,
+            "bets": 4306,
+            "sides_changed": 192,
+            "changed_net_vs_honest": -17.0,
+            "mean_abs_shift": 0.2754435704048816
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 8.903187495308744,
+            "ats": 0.5786314525810324,
+            "ats_se": 0.017108407074741067,
+            "bets": 833,
+            "sides_changed": 53,
+            "changed_net_vs_honest": 5.0,
+            "mean_abs_shift": 0.45364705406071865
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.692126395732451,
+            "ats": 0.5439101641232365,
+            "ats_se": 0.008451550535015288,
+            "bets": 3473,
+            "sides_changed": 139,
+            "changed_net_vs_honest": -22.0,
+            "mean_abs_shift": 0.232636324047396
+          }
+        },
+        "roster leaked": {
+          "all": {
+            "games": 4373,
+            "mae": 8.762502085229393,
+            "ats": 0.5457501161170459,
+            "ats_se": 0.00758765049634202,
+            "bets": 4306,
+            "sides_changed": 233,
+            "changed_net_vs_honest": -38.0,
+            "mean_abs_shift": 0.32832256008874017
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 8.971971896986506,
+            "ats": 0.5450180072028812,
+            "ats_se": 0.017253612076456672,
+            "bets": 833,
+            "sides_changed": 80,
+            "changed_net_vs_honest": -23.0,
+            "mean_abs_shift": 0.5372955423599172
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.712184180930391,
+            "ats": 0.5459257126403686,
+            "ats_se": 0.008448465563447378,
+            "bets": 3473,
+            "sides_changed": 153,
+            "changed_net_vs_honest": -15.0,
+            "mean_abs_shift": 0.27812400195383186
+          }
+        },
+        "form leaked": {
+          "all": {
+            "games": 4373,
+            "mae": 8.697839064011013,
+            "ats": 0.5522526706920576,
+            "ats_se": 0.007577891830201454,
+            "bets": 4306,
+            "sides_changed": 101,
+            "changed_net_vs_honest": -10.0,
+            "mean_abs_shift": 0.14111014510052122
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 8.848497244230071,
+            "ats": 0.56062424969988,
+            "ats_se": 0.01719616014078221,
+            "bets": 833,
+            "sides_changed": 30,
+            "changed_net_vs_honest": -10.0,
+            "mean_abs_shift": 0.18133484938023253
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.661648627639616,
+            "ats": 0.5502447451770803,
+            "ats_se": 0.008441384514746157,
+            "bets": 3473,
+            "sides_changed": 71,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.13144754597263822
+          }
+        },
+        "all still-served leaked": {
+          "all": {
+            "games": 4373,
+            "mae": 8.819919324340033,
+            "ats": 0.5346028797027403,
+            "ats_se": 0.007601345627266553,
+            "bets": 4306,
+            "sides_changed": 339,
+            "changed_net_vs_honest": -86.0,
+            "mean_abs_shift": 0.4909522228132934
+          },
+          "nov_dec": {
+            "games": 847,
+            "mae": 9.060139331552422,
+            "ats": 0.5462184873949579,
+            "ats_se": 0.017249801273205804,
+            "bets": 833,
+            "sides_changed": 93,
+            "changed_net_vs_honest": -22.0,
+            "mean_abs_shift": 0.7916616670845399
+          },
+          "jan_on": {
+            "games": 3526,
+            "mae": 8.76221474518266,
+            "ats": 0.5318168730204434,
+            "ats_se": 0.008467136153497598,
+            "bets": 3473,
+            "sides_changed": 246,
+            "changed_net_vs_honest": -64.0,
+            "mean_abs_shift": 0.41871714076628663
+          }
+        }
+      }
+    },
+    "2025": {
+      "line_mae": 8.627020259503755,
+      "lined": 4393,
+      "variants": {
+        "honest": {
+          "all": {
+            "games": 4397,
+            "mae": 8.618970867478101,
+            "ats": 0.5401775552014568,
+            "ats_se": 0.007519392397059095,
+            "bets": 4393,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 8.758742545567912,
+            "ats": 0.5329479768786127,
+            "ats_se": 0.016963559407398292,
+            "bets": 865,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.584740261150897,
+            "ats": 0.5419501133786848,
+            "ats_se": 0.008388257570903888,
+            "bets": 3528,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          }
+        },
+        "record leaked": {
+          "all": {
+            "games": 4397,
+            "mae": 8.640084175652719,
+            "ats": 0.5392670157068062,
+            "ats_se": 0.0075204872541802205,
+            "bets": 4393,
+            "sides_changed": 96,
+            "changed_net_vs_honest": -4.0,
+            "mean_abs_shift": 0.14637217950485276
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 8.802310746006292,
+            "ats": 0.5248554913294797,
+            "ats_se": 0.01697949135422758,
+            "bets": 865,
+            "sides_changed": 41,
+            "changed_net_vs_honest": -7.0,
+            "mean_abs_shift": 0.2809125774311965
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.600354282290365,
+            "ats": 0.5428004535147393,
+            "ats_se": 0.00838703988162021,
+            "bets": 3528,
+            "sides_changed": 55,
+            "changed_net_vs_honest": 3.0,
+            "mean_abs_shift": 0.11342273324033203
+          }
+        },
+        "four factors leaked": {
+          "all": {
+            "games": 4397,
+            "mae": 8.65690642402573,
+            "ats": 0.5342590484862281,
+            "ats_se": 0.007526057890429288,
+            "bets": 4393,
+            "sides_changed": 230,
+            "changed_net_vs_honest": -26.0,
+            "mean_abs_shift": 0.35893798684262446
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 8.854397983426457,
+            "ats": 0.522543352601156,
+            "ats_se": 0.016983221820798634,
+            "bets": 865,
+            "sides_changed": 81,
+            "changed_net_vs_honest": -9.0,
+            "mean_abs_shift": 0.6660026124315698
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.608540003051315,
+            "ats": 0.5371315192743764,
+            "ats_se": 0.008394693319513119,
+            "bets": 3528,
+            "sides_changed": 149,
+            "changed_net_vs_honest": -17.0,
+            "mean_abs_shift": 0.28373671245575083
+          }
+        },
+        "roster leaked": {
+          "all": {
+            "games": 4397,
+            "mae": 8.719727664500526,
+            "ats": 0.5267470976553608,
+            "ats_se": 0.00753298525025526,
+            "bets": 4393,
+            "sides_changed": 347,
+            "changed_net_vs_honest": -59.0,
+            "mean_abs_shift": 0.508566820858995
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 8.932367192429636,
+            "ats": 0.5052023121387283,
+            "ats_se": 0.016999589792684722,
+            "bets": 865,
+            "sides_changed": 104,
+            "changed_net_vs_honest": -24.0,
+            "mean_abs_shift": 0.8707961144983212
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.667651449421626,
+            "ats": 0.5320294784580499,
+            "ats_se": 0.008400648401671778,
+            "bets": 3528,
+            "sides_changed": 243,
+            "changed_net_vs_honest": -35.0,
+            "mean_abs_shift": 0.41985551310191194
+          }
+        },
+        "form leaked": {
+          "all": {
+            "games": 4397,
+            "mae": 8.617658000879722,
+            "ats": 0.5456407921693603,
+            "ats_se": 0.007512292348430296,
+            "bets": 4393,
+            "sides_changed": 206,
+            "changed_net_vs_honest": 24.0,
+            "mean_abs_shift": 0.3112951597502467
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 8.779437938857555,
+            "ats": 0.5271676300578034,
+            "ats_se": 0.016975395996029496,
+            "bets": 865,
+            "sides_changed": 43,
+            "changed_net_vs_honest": -5.0,
+            "mean_abs_shift": 0.37068592878305173
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.578037489455365,
+            "ats": 0.5501700680272109,
+            "ats_se": 0.008375454167029353,
+            "bets": 3528,
+            "sides_changed": 163,
+            "changed_net_vs_honest": 29.0,
+            "mean_abs_shift": 0.2967501384554064
+          }
+        },
+        "all still-served leaked": {
+          "all": {
+            "games": 4397,
+            "mae": 8.77385235635332,
+            "ats": 0.5203733211928068,
+            "ats_se": 0.007537521708367707,
+            "bets": 4393,
+            "sides_changed": 527,
+            "changed_net_vs_honest": -87.0,
+            "mean_abs_shift": 0.7512093762073033
+          },
+          "nov_dec": {
+            "games": 865,
+            "mae": 9.058274319888692,
+            "ats": 0.500578034682081,
+            "ats_se": 0.017000498662387346,
+            "bets": 865,
+            "sides_changed": 146,
+            "changed_net_vs_honest": -28.0,
+            "mean_abs_shift": 1.2369942966443435
+          },
+          "jan_on": {
+            "games": 3532,
+            "mae": 8.704196354524868,
+            "ats": 0.5252267573696145,
+            "ats_se": 0.00840721687322637,
+            "bets": 3528,
+            "sides_changed": 381,
+            "changed_net_vs_honest": -59.0,
+            "mean_abs_shift": 0.6322388336880396
+          }
+        }
+      }
+    },
+    "2026": {
+      "line_mae": 8.786592437949432,
+      "lined": 4311,
+      "variants": {
+        "honest": {
+          "all": {
+            "games": 4313,
+            "mae": 8.69493225510261,
+            "ats": 0.5546276965901183,
+            "ats_se": 0.007569607624156164,
+            "bets": 4311,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.112774568484516,
+            "ats": 0.5028121484814398,
+            "ats_se": 0.016769196538727306,
+            "bets": 889,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.5861369595961,
+            "ats": 0.5680888369374635,
+            "ats_se": 0.008467697590218905,
+            "bets": 3422,
+            "sides_changed": 0,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.0
+          }
+        },
+        "record leaked": {
+          "all": {
+            "games": 4313,
+            "mae": 8.705701080460251,
+            "ats": 0.5562514497796335,
+            "ats_se": 0.007566848522759382,
+            "bets": 4311,
+            "sides_changed": 59,
+            "changed_net_vs_honest": 7.0,
+            "mean_abs_shift": 0.10889241838575735
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.121883302548577,
+            "ats": 0.5118110236220472,
+            "ats_se": 0.01676478243058589,
+            "bets": 889,
+            "sides_changed": 26,
+            "changed_net_vs_honest": 8.0,
+            "mean_abs_shift": 0.21777810467504627
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.597338029647657,
+            "ats": 0.5677966101694916,
+            "ats_se": 0.008468382762889134,
+            "bets": 3422,
+            "sides_changed": 33,
+            "changed_net_vs_honest": -1.0,
+            "mean_abs_shift": 0.08054141123094832
+          }
+        },
+        "four factors leaked": {
+          "all": {
+            "games": 4313,
+            "mae": 8.73439586478935,
+            "ats": 0.5453491069357458,
+            "ats_se": 0.00758380776541154,
+            "bets": 4311,
+            "sides_changed": 182,
+            "changed_net_vs_honest": -40.0,
+            "mean_abs_shift": 0.30692260591159
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.150689147338952,
+            "ats": 0.5016872890888638,
+            "ats_se": 0.016769366288913706,
+            "bets": 889,
+            "sides_changed": 51,
+            "changed_net_vs_honest": -1.0,
+            "mean_abs_shift": 0.5349542745196999
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.626003896714629,
+            "ats": 0.5566919929865576,
+            "ats_se": 0.008492201151686463,
+            "bets": 3422,
+            "sides_changed": 131,
+            "changed_net_vs_honest": -39.0,
+            "mean_abs_shift": 0.2475490767678652
+          }
+        },
+        "roster leaked": {
+          "all": {
+            "games": 4313,
+            "mae": 8.752165765448368,
+            "ats": 0.5455810716771051,
+            "ats_se": 0.007583485180593962,
+            "bets": 4311,
+            "sides_changed": 267,
+            "changed_net_vs_honest": -39.0,
+            "mean_abs_shift": 0.405051407070951
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.186951142840995,
+            "ats": 0.4949381327334083,
+            "ats_se": 0.016768602399542518,
+            "bets": 889,
+            "sides_changed": 87,
+            "changed_net_vs_honest": -7.0,
+            "mean_abs_shift": 0.6915624225691994
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.638958935741522,
+            "ats": 0.5587375803623612,
+            "ats_se": 0.008488137572092876,
+            "bets": 3422,
+            "sides_changed": 180,
+            "changed_net_vs_honest": -32.0,
+            "mean_abs_shift": 0.33045137352070564
+          }
+        },
+        "form leaked": {
+          "all": {
+            "games": 4313,
+            "mae": 8.698364355349767,
+            "ats": 0.5567153792623522,
+            "ats_se": 0.007566045176257474,
+            "bets": 4311,
+            "sides_changed": 185,
+            "changed_net_vs_honest": 9.0,
+            "mean_abs_shift": 0.2503824978322906
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.084167222965847,
+            "ats": 0.5298087739032621,
+            "ats_se": 0.016739633798435346,
+            "bets": 889,
+            "sides_changed": 42,
+            "changed_net_vs_honest": 24.0,
+            "mean_abs_shift": 0.3303794200109416
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.597911300105489,
+            "ats": 0.5637054354178843,
+            "ats_se": 0.008477660289920612,
+            "bets": 3422,
+            "sides_changed": 143,
+            "changed_net_vs_honest": -15.0,
+            "mean_abs_shift": 0.22955337519606095
+          }
+        },
+        "all still-served leaked": {
+          "all": {
+            "games": 4313,
+            "mae": 8.811261253443732,
+            "ats": 0.5360705172813732,
+            "ats_se": 0.007595352535589596,
+            "bets": 4311,
+            "sides_changed": 388,
+            "changed_net_vs_honest": -80.0,
+            "mean_abs_shift": 0.6127529711798356
+          },
+          "nov_dec": {
+            "games": 891,
+            "mae": 9.224013045130473,
+            "ats": 0.5028121484814398,
+            "ats_se": 0.016769196538727306,
+            "bets": 889,
+            "sides_changed": 110,
+            "changed_net_vs_honest": 0.0,
+            "mean_abs_shift": 0.9680809024458495
+          },
+          "jan_on": {
+            "games": 3422,
+            "mae": 8.703791397688944,
+            "ats": 0.5447106954997077,
+            "ats_se": 0.008513079181825419,
+            "bets": 3422,
+            "sides_changed": 278,
+            "changed_net_vs_honest": -80.0,
+            "mean_abs_shift": 0.5202347985445291
+          }
+        }
+      }
+    }
+  },
+  "pooled": {
+    "honest": {
+      "all": {
+        "ats": 0.5468239306522666,
+        "bets": 21111,
+        "mae": 8.616156928157073,
+        "mae_delta_vs_honest": 0.0,
+        "changed_net_vs_honest": 0.0,
+        "sides_changed": 0
+      },
+      "nov_dec": {
+        "ats": 0.5407869481765835,
+        "bets": 4168,
+        "mae": 8.841527588462233,
+        "mae_delta_vs_honest": 0.0,
+        "changed_net_vs_honest": 0.0,
+        "sides_changed": 0
+      },
+      "jan_on": {
+        "ats": 0.5483090361801334,
+        "bets": 16943,
+        "mae": 8.560366642150157,
+        "mae_delta_vs_honest": 0.0,
+        "changed_net_vs_honest": 0.0,
+        "sides_changed": 0
+      }
+    },
+    "record leaked": {
+      "all": {
+        "ats": 0.5464923499597366,
+        "bets": 21111,
+        "mae": 8.630950649420601,
+        "mae_delta_vs_honest": 0.014793721263528471,
+        "changed_net_vs_honest": -7.0,
+        "sides_changed": 349
+      },
+      "nov_dec": {
+        "ats": 0.5379078694817658,
+        "bets": 4168,
+        "mae": 8.869118399535502,
+        "mae_delta_vs_honest": 0.027590811073269245,
+        "changed_net_vs_honest": -12.0,
+        "sides_changed": 128
+      },
+      "jan_on": {
+        "ats": 0.5486041433040194,
+        "bets": 16943,
+        "mae": 8.571992456377453,
+        "mae_delta_vs_honest": 0.011625814227294577,
+        "changed_net_vs_honest": 5.0,
+        "sides_changed": 221
+      }
+    },
+    "four factors leaked": {
+      "all": {
+        "ats": 0.5403344228127517,
+        "bets": 21111,
+        "mae": 8.651925581666159,
+        "mae_delta_vs_honest": 0.03576865350908598,
+        "changed_net_vs_honest": -137.0,
+        "sides_changed": 926
+      },
+      "nov_dec": {
+        "ats": 0.533109404990403,
+        "bets": 4168,
+        "mae": 8.898352476769544,
+        "mae_delta_vs_honest": 0.056824888307312145,
+        "changed_net_vs_honest": -32.0,
+        "sides_changed": 274
+      },
+      "jan_on": {
+        "ats": 0.542111786578528,
+        "bets": 16943,
+        "mae": 8.59092284537831,
+        "mae_delta_vs_honest": 0.030556203228153125,
+        "changed_net_vs_honest": -105.0,
+        "sides_changed": 652
+      }
+    },
+    "roster leaked": {
+      "all": {
+        "ats": 0.5355501871062479,
+        "bets": 21111,
+        "mae": 8.686591974397064,
+        "mae_delta_vs_honest": 0.0704350462399916,
+        "changed_net_vs_honest": -238.0,
+        "sides_changed": 1321
+      },
+      "nov_dec": {
+        "ats": 0.517274472168906,
+        "bets": 4168,
+        "mae": 8.954427892407518,
+        "mae_delta_vs_honest": 0.11290030394528391,
+        "changed_net_vs_honest": -98.0,
+        "sides_changed": 387
+      },
+      "jan_on": {
+        "ats": 0.5400460367113262,
+        "bets": 16943,
+        "mae": 8.620289455477812,
+        "mae_delta_vs_honest": 0.05992281332765343,
+        "changed_net_vs_honest": -140.0,
+        "sides_changed": 934
+      }
+    },
+    "form leaked": {
+      "all": {
+        "ats": 0.5481028847520251,
+        "bets": 21111,
+        "mae": 8.616368573953999,
+        "mae_delta_vs_honest": 0.00021164579692807567,
+        "changed_net_vs_honest": 27.0,
+        "sides_changed": 782
+      },
+      "nov_dec": {
+        "ats": 0.5403071017274472,
+        "bets": 4168,
+        "mae": 8.841455967328999,
+        "mae_delta_vs_honest": -7.162113323291982e-05,
+        "changed_net_vs_honest": -2.0,
+        "sides_changed": 161
+      },
+      "jan_on": {
+        "ats": 0.550020657498672,
+        "bets": 16943,
+        "mae": 8.560648410397935,
+        "mae_delta_vs_honest": 0.0002817682477767785,
+        "changed_net_vs_honest": 29.0,
+        "sides_changed": 621
+      }
+    },
+    "all still-served leaked": {
+      "all": {
+        "ats": 0.5277817251669745,
+        "bets": 21111,
+        "mae": 8.73583616023785,
+        "mae_delta_vs_honest": 0.11967923208078032,
+        "changed_net_vs_honest": -402.0,
+        "sides_changed": 2018
+      },
+      "nov_dec": {
+        "ats": 0.5129558541266794,
+        "bets": 4168,
+        "mae": 9.032094601850917,
+        "mae_delta_vs_honest": 0.19056701338868456,
+        "changed_net_vs_honest": -116.0,
+        "sides_changed": 532
+      },
+      "jan_on": {
+        "ats": 0.5314289086938558,
+        "bets": 16943,
+        "mae": 8.66249767346599,
+        "mae_delta_vs_honest": 0.10213103131583373,
+        "changed_net_vs_honest": -286.0,
+        "sides_changed": 1486
+      }
+    }
+  }
+}

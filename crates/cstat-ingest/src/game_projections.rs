@@ -46,6 +46,7 @@ use cstat_core::features::{self, PitByPlayer, RollingForm, RosterAgg, TeamStats}
 use cstat_core::heldout::{ModelRouter, SeasonModel};
 use cstat_core::inference::Predictor;
 use cstat_core::pit_campom::compute_pit_campom;
+use cstat_core::pit_roster::compute_pit_rosters;
 use cstat_core::pit_team::compute_pit_teams;
 use cstat_core::projection::{
     BlendClock, Explained, GameModels, ProjectionSummary, Venue, blend_margins, combine_neutral,
@@ -214,7 +215,6 @@ where
 /// across every date that team played on.
 struct SeasonCache {
     team_stats: HashMap<Uuid, TeamStats>,
-    form: HashMap<Uuid, RollingForm>,
     preseason_adj_em: HashMap<Uuid, f32>,
     /// Each team's completed-game dates, for the blend weight on any date.
     played: HashMap<Uuid, Vec<NaiveDate>>,
@@ -227,10 +227,6 @@ impl SeasonCache {
                 features::get_team_stats(&p, id, season).await
             })
             .await;
-        let (form, form_failed) = fetch_map(pool, "rolling_form", teams, |p, id| async move {
-            features::get_rolling_form(&p, id, season).await
-        })
-        .await;
         let preseason_adj_em = fetch_preseason_adj_em(pool, season).await?;
         let played = played_game_dates(pool, season)
             .await
@@ -238,11 +234,10 @@ impl SeasonCache {
         Ok((
             Self {
                 team_stats,
-                form,
                 preseason_adj_em,
                 played,
             },
-            stats_failed + form_failed,
+            stats_failed,
         ))
     }
 
@@ -261,16 +256,12 @@ impl SeasonCache {
 /// Returns `None` when any part is missing, which drops the game rather than
 /// projecting it from a partial vector.
 fn parts<'a>(
-    cache: &'a SeasonCache,
     stats: &'a HashMap<Uuid, TeamStats>,
-    rosters: &'a HashMap<Uuid, RosterAgg>,
+    rosters: &'a HashMap<Uuid, (RosterAgg, RollingForm)>,
     team: Uuid,
 ) -> Option<(&'a TeamStats, &'a RosterAgg, &'a RollingForm)> {
-    Some((
-        stats.get(&team)?,
-        rosters.get(&team)?,
-        cache.form.get(&team)?,
-    ))
+    let (roster, form) = rosters.get(&team)?;
+    Some((stats.get(&team)?, roster, form))
 }
 
 /// The model leg for one game from already-fetched parts, in the home team's
@@ -281,14 +272,13 @@ fn parts<'a>(
 /// order-invariant for the same reason the live one is.
 fn explain_game(
     models: GameModels<'_>,
-    cache: &SeasonCache,
     stats: &HashMap<Uuid, TeamStats>,
-    rosters: &HashMap<Uuid, RosterAgg>,
+    rosters: &HashMap<Uuid, (RosterAgg, RollingForm)>,
     game: &GameRow,
 ) -> Option<Explained> {
     let is_pit = models.is_pit();
-    let (home_ts, home_roster, home_form) = parts(cache, stats, rosters, game.home_team_id)?;
-    let (away_ts, away_roster, away_form) = parts(cache, stats, rosters, game.away_team_id)?;
+    let (home_ts, home_roster, home_form) = parts(stats, rosters, game.home_team_id)?;
+    let (away_ts, away_roster, away_form) = parts(stats, rosters, game.away_team_id)?;
     let is_neutral = game.is_neutral_site;
     let is_conference = game.is_conference.unwrap_or(false);
 
@@ -456,27 +446,25 @@ async fn explain_cutoff(
     cutoff: NaiveDate,
     day: &[&GameRow],
 ) -> Result<(Vec<Option<Explained>>, usize)> {
-    let pit: Arc<PitByPlayer> = Arc::new(
-        compute_pit_campom(pool, season, cutoff)
-            .await
-            .with_context(|| format!("point-in-time CamPom for {season} as of {cutoff}"))?,
-    );
+    let pit: PitByPlayer = compute_pit_campom(pool, season, cutoff)
+        .await
+        .with_context(|| format!("point-in-time CamPom for {season} as of {cutoff}"))?;
 
-    let day_teams: Vec<Uuid> = day
+    let mut day_teams: Vec<Uuid> = day
         .iter()
         .flat_map(|g| [g.home_team_id, g.away_team_id])
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let (rosters, roster_failed) = fetch_map(pool, "roster_agg_pit", &day_teams, |p, id| {
-        let pit = Arc::clone(&pit);
-        async move { features::get_roster_agg_pit(&p, id, season, &pit).await }
-    })
-    .await;
+    day_teams.sort_unstable();
 
     let teams = compute_pit_teams(pool, season, cutoff)
         .await
         .with_context(|| format!("team strength for {season} as of {cutoff}"))?;
+    // Every team of the day in one pass, as the request path builds two.
+    let rosters = compute_pit_rosters(pool, season, cutoff, &day_teams, &pit, &teams.margins())
+        .await
+        .with_context(|| format!("rosters for {season} as of {cutoff}"))?;
     let stats: HashMap<Uuid, TeamStats> = day_teams
         .iter()
         .filter_map(|id| Some((*id, cache.team_stats.get(id)?.at_cutoff(*id, &teams))))
@@ -484,9 +472,11 @@ async fn explain_cutoff(
 
     let legs = day
         .iter()
-        .map(|g| explain_game(models, cache, &stats, &rosters, g))
+        .map(|g| explain_game(models, &stats, &rosters, g))
         .collect();
-    Ok((legs, roster_failed))
+    // The roster pass is one query: it fails the cutoff outright rather than
+    // dropping single teams, so there are no per-team failures to count.
+    Ok((legs, 0))
 }
 
 /// Every distinct team in `games`.
