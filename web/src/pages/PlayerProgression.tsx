@@ -497,7 +497,10 @@ function StatRow({
   };
   return (
     <tr className="group hover:bg-gray-700/30">
-      <td className={`text-left py-1 text-gray-400 group-hover:bg-gray-700 ${STICKY_CELL}`}>{label}</td>
+      {/* The sticky cell must stay opaque so values scroll under it, so it
+          can't take the row's translucent tint. Mixing the same 30% of
+          gray-700 over gray-800 gives the identical color, opaque. */}
+      <td className={`text-left py-1 text-gray-400 group-hover:bg-[color-mix(in_srgb,var(--color-gray-700)_30%,var(--color-gray-800))] ${STICKY_CELL}`}>{label}</td>
       {seasons.map((s) => {
         const value = pick(s);
         const pct = pctile?.(s) ?? null;
