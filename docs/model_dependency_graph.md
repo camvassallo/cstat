@@ -111,6 +111,19 @@ work (which covered the Layer 1 and Layer 2 frames only, per
 `test_frame_determinism.py`). Rerunning `train.py` on unchanged data will
 produce different bytes and a diff you cannot attribute to anything.
 
+The game branch does have one computed input of its own: the **in-house Elo**
+(`cstat_core::team_elo`, `compute_all` step 22, #511/#522). `features.py` trains on
+`team_game_elo.elo_before`, and serving reads the same table (`pit_team` through
+`team_elo::ratings_as_of`, the live path through `team_season_stats.elo_rating`).
+It is not part of the roster tree either, but it is upstream of every game model:
+**changing the rating (its constants, its game set, the cross-season key) is a
+game-model retrain**, `pit_*` then the held-out set below, never a recompute
+alone. Recomputing it on unchanged games writes nothing (it is a diff), so a
+nightly does not invalidate anything; a corrected past result does move later
+ratings, which the next retrain absorbs like any other data correction. Judge a
+change with `experiments/experiment_elo_switch.py`, over several LightGBM seeds:
+a single fit per arm cannot resolve differences near 0.01 margin MAE.
+
 One coupling does exist, and it is at **serve** time, not train time:
 `routes/predict.rs::fetch_preseason_margin` reads `team_preseason_projection`
 for the preseason blend (half the rating's curve by games played, zero by a

@@ -6,7 +6,7 @@ BEFORE that game's date. This eliminates data leakage from full-season aggregate
 
 Feature groups:
   - Adjusted efficiency (KenPom-style iterative, recomputed per game-date snapshot)
-  - ELO (NatStat pre-game ELO where available, computed incremental as fallback)
+  - Elo (the in-house pre-game rating, `team_game_elo`, written by `compute`)
   - Cumulative team four factors and box score stats (expanding window)
   - Cumulative roster aggregates (minutes-weighted player averages)
   - Rolling form (last-5-game rolling averages from player_game_stats)
@@ -101,15 +101,10 @@ def completeness_subset(cols: list[str]) -> list[str]:
     the raw feature list."""
     return [c for c in cols if not c.startswith(("diff_pbp_", "sum_pbp_", "diff_lu_", "diff_rv_"))]
 
-# ELO parameters
 # Who counts as a game's roster (#467). `season` is what serving reads for an
 # upcoming game. `box` (that game's own box score) and `recentN` exist only to
 # re-run training/experiments/experiment_roster_rule.py.
 ROSTER_RULE = os.environ.get("ROSTER_RULE", "season").strip()
-
-ELO_K = 20.0
-ELO_HOME_ADV = 3.5
-ELO_INIT = 1500.0
 
 
 # ---------------------------------------------------------------------------
@@ -214,22 +209,17 @@ def load_game_forecasts(engine, seasons=None) -> pd.DataFrame:
     )
 
 
-def load_elo_log(engine, seasons=None) -> pd.DataFrame:
-    """Pre-game Elo from NatStat's per-game log (`team_elo_games`).
-
-    `game_forecasts` stops carrying Elo with the 2026 season, so this fills what
-    it no longer has. The two agree to within a near-constant 1.3 points.
-    """
+def load_team_elo(engine, seasons=None) -> pd.DataFrame:
+    """Pre-game in-house Elo per team per game (`team_game_elo`, NatStat
+    migration plan §4.4). Written by `compute` (`cstat_core::team_elo`), the
+    same table `pit_team.rs` serves a past game's rating from, so the frame and
+    the served point-in-time vector read one number."""
     seasons = seasons or SEASONS
     return pd.read_sql(
         """
-        SELECT g.id AS game_id, t.id AS team_id,
-               e.elo_after - e.elo_change AS elo_before
-        FROM team_elo_games e
-        JOIN games g ON g.natstat_id = e.game_code
-        JOIN teams t ON t.natstat_id = e.team_code AND t.season = g.season
-        WHERE g.season = ANY(%(seasons)s)
-          AND t.id IN (g.home_team_id, g.away_team_id)
+        SELECT e.game_id, e.team_id, e.elo_before
+        FROM team_game_elo e
+        WHERE e.season = ANY(%(seasons)s)
         """,
         engine,
         params={"seasons": seasons},
@@ -475,53 +465,6 @@ def compute_adjusted_efficiency_snapshot(tgs_prior: pd.DataFrame):
         }
 
     return result
-
-
-# ---------------------------------------------------------------------------
-# ELO — incremental game-by-game
-# ---------------------------------------------------------------------------
-
-def compute_elo_series(games_df: pd.DataFrame) -> dict:
-    """
-    Compute ELO ratings incrementally for all teams.
-    games_df must be sorted by game_date.
-
-    Returns dict: {(team_id, game_id) -> elo_before_game}
-    We store the ELO *before* the game so it can be used as a feature.
-    """
-    elo = {}  # team_id -> current elo
-    # Store the elo snapshot before each game for exact lookup
-    elo_snapshots = {}  # (team_id, game_id) -> elo_before_game
-
-    for _, row in games_df.iterrows():
-        home = row["home_team_id"]
-        away = row["away_team_id"]
-        gid = row["game_id"]
-
-        home_elo = elo.get(home, ELO_INIT)
-        away_elo = elo.get(away, ELO_INIT)
-
-        # Record pre-game ELO (keyed by game_id for exact match)
-        elo_snapshots[(home, gid)] = home_elo
-        elo_snapshots[(away, gid)] = away_elo
-
-        # Expected scores
-        ha = 0.0 if row["is_neutral_site"] else ELO_HOME_ADV
-        exp_home = 1.0 / (1.0 + 10.0 ** ((away_elo - home_elo - ha) / 400.0))
-
-        # Actual result
-        margin = row["home_score"] - row["away_score"]
-        actual_home = 1.0 if margin > 0 else (0.0 if margin < 0 else 0.5)
-
-        # Margin-of-victory multiplier (FiveThirtyEight style)
-        mov_mult = np.log(abs(margin) + 1) * (2.2 / ((home_elo - away_elo) * 0.001 + 2.2))
-
-        # Update
-        delta = ELO_K * mov_mult * (actual_home - exp_home)
-        elo[home] = home_elo + delta
-        elo[away] = away_elo - delta
-
-    return elo_snapshots
 
 
 # ---------------------------------------------------------------------------
@@ -1195,29 +1138,12 @@ def build_feature_matrix(engine, seasons=None) -> tuple[pd.DataFrame, list[str],
     forecasts = load_game_forecasts(engine, seasons)
     print(f"  {len(games)} games, {len(tgs)} team-game rows, {len(pgs)} player-game rows, {len(forecasts)} forecasts, {len(torvik)} torvik")
 
-    # 1. ELO — prefer NatStat pre-game ELO, fall back to computed incremental ELO
-    print("Computing ELO ratings...")
-    elo_snapshots = compute_elo_series(games)
-
-    # Index NatStat pre-game ELO by game_id for fast lookup
-    natstat_elo = {}
-    for _, row in forecasts.iterrows():
-        gid = row["game_id"]
-        natstat_elo[(row["home_team_id"], gid)] = row["home_elo_before"]
-        natstat_elo[(row["away_team_id"], gid)] = row["away_elo_before"]
-
-    for _, row in load_elo_log(engine, seasons).iterrows():
-        natstat_elo.setdefault((row["team_id"], row["game_id"]), row["elo_before"])
-
-    # Merge: NatStat where available, computed as fallback
-    merged_elo = {}
-    for key, computed_val in elo_snapshots.items():
-        merged_elo[key] = natstat_elo.get(key, computed_val)
-    # Include any NatStat entries not in computed (shouldn't happen, but safe)
-    for key, ns_val in natstat_elo.items():
-        if key not in merged_elo:
-            merged_elo[key] = ns_val
-    elo_snapshots = merged_elo
+    # 1. Elo — the in-house pre-game rating, stored per team per game.
+    print("Loading Elo ratings...")
+    elo_snapshots = {
+        (row.team_id, row.game_id): row.elo_before
+        for row in load_team_elo(engine, seasons).itertuples(index=False)
+    }
 
     # Store NatStat win_exp for benchmarking (NOT a training feature)
     natstat_win_exp = {}
@@ -1318,13 +1244,20 @@ def build_feature_matrix(engine, seasons=None) -> tuple[pd.DataFrame, list[str],
         adj_df = pd.DataFrame(adj_rows)
         df = pd.concat([df.reset_index(drop=True), adj_df], axis=1)
 
-    # ELO (keyed by game_id for exact pre-game rating)
-    df["home_elo"] = df.apply(
-        lambda r: elo_snapshots.get((r["home_team_id"], r["game_id"]), ELO_INIT), axis=1
-    )
-    df["away_elo"] = df.apply(
-        lambda r: elo_snapshots.get((r["away_team_id"], r["game_id"]), ELO_INIT), axis=1
-    )
+    # Elo (keyed by game_id for the exact pre-game rating). A game with no row
+    # is not finished as far as `compute` knows (no Final status yet); it gets
+    # NaN, which the completeness filter drops. More than a handful means the
+    # table is stale: run `cstat-ingest team-elo`.
+    df["home_elo"] = [elo_snapshots.get(k, np.nan) for k in zip(df["home_team_id"], df["game_id"])]
+    df["away_elo"] = [elo_snapshots.get(k, np.nan) for k in zip(df["away_team_id"], df["game_id"])]
+    missing = int((df["home_elo"].isna() | df["away_elo"].isna()).sum())
+    if missing > max(10, len(df) // 1000):
+        raise SystemExit(
+            f"{missing} of {len(df)} games have no in-house Elo; team_game_elo is stale "
+            "(run `cstat-ingest team-elo`)"
+        )
+    if missing:
+        print(f"  {missing} games without an in-house Elo (not Final yet); dropped as incomplete")
 
     # Cumulative team stats
     cum_rename = {c: c for c in cum_team.columns if c.startswith("cum_")}

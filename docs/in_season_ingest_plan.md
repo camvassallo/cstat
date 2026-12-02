@@ -33,7 +33,7 @@ This is the central finding. `update` today refreshes the box-score chain but **
 | games / player_game_stats / team_game_stats | NatStat games/perfs/teamperfs | AdjEM, four factors, season stats, margin/win/total models | ✅ yes | **Nightly** | Railway cron |
 | `compute_all` (season stats, AdjEM, rolling, percentiles, CamPom) | derived | every model + every page | ✅ yes | **Nightly** | Railway cron |
 | **torvik_player_stats + torvik_player_game_stats** | barttorvik advgames | **CamPom v3 (cam_gbpm_*), pit_cam_v3 serving model, roster aggregates** | 🔴 **NO** | **Nightly** (`torvik --persist-games`) | Railway cron |
-| team_season_stats.elo_rating / elo_rank | NatStat `/elo` | **`diff_elo_rating` served feature** (sole writer) | 🔴 no | **Nightly** | Railway cron |
+| team_season_stats.elo_rating / elo_rank | NatStat `/elo` (until #522; now `compute`'s in-house Elo, `cstat_core::team_elo`) | **`diff_elo_rating` served feature** (sole writer) | 🔴 no | **Nightly** | Railway cron |
 | game_forecasts | NatStat forecasts | per-game ELO / win exp / lines | 🔴 no | **Nightly** | Railway cron |
 | transfers | 247 portal (JWT) | next-season roster projection | 🔴 no | **In portal windows** (fail-soft) | Local or Railway w/ JWT |
 | recruits | 247 composite + commits (JSON, guest token) | freshman model, roster projection | 🔴 no | **Nightly** (best-effort, two class years) | Railway cron |

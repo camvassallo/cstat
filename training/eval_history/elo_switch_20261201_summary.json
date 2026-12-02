@@ -1,0 +1,425 @@
+{
+ "frame": "frames/game_pit_522.pkl",
+ "runs": [
+  {
+   "seed": "default",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.627850360581997,
+      "natstat": 8.608713372628781,
+      "diff": 0.019136987953213398,
+      "paired_z": 4.572124948788586,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.622621961853945,
+      "natstat": 13.631384944046632,
+      "diff": -0.008762982192688208,
+      "paired_z": -1.8871349556412234,
+      "seasons_inhouse_better": 6,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.5360508975727606,
+      "natstat": 0.5357817300290184,
+      "diff": 0.00026916754374219494,
+      "paired_z": 0.8634949104131165,
+      "seasons_inhouse_better": 5,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.658823865501299,
+      "natstat": 8.647917845301862,
+      "diff": 0.0109060201994363,
+      "paired_z": 2.1451129705717547,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.343607219663832,
+      "natstat": 13.342506302293664,
+      "diff": 0.001100917370169619,
+      "paired_z": 0.21770036467621046,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5385044160672311,
+      "natstat": 0.5386905453965065,
+      "diff": -0.00018612932927536432,
+      "paired_z": -0.5000240781279975,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  },
+  {
+   "seed": "1",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.618617637640137,
+      "natstat": 8.609881785975267,
+      "diff": 0.008735851664869128,
+      "paired_z": 2.052992556331691,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.643401436683874,
+      "natstat": 13.6108956019457,
+      "diff": 0.032505834738172035,
+      "paired_z": 6.7790368138701025,
+      "seasons_inhouse_better": 6,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.5358303934166967,
+      "natstat": 0.535616663703702,
+      "diff": 0.00021372971299475936,
+      "paired_z": 0.7057350906389235,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.651344037396743,
+      "natstat": 8.643796730477714,
+      "diff": 0.007547306919028855,
+      "paired_z": 1.4330415208792426,
+      "seasons_inhouse_better": 0,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.338625367789549,
+      "natstat": 13.335920489327544,
+      "diff": 0.0027048784620037703,
+      "paired_z": 0.5171474900248456,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5388671651561019,
+      "natstat": 0.5390368383667598,
+      "diff": -0.00016967321065778382,
+      "paired_z": -0.4598459635972539,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  },
+  {
+   "seed": "2",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.621861205417662,
+      "natstat": 8.615540085727966,
+      "diff": 0.0063211196896958794,
+      "paired_z": 1.4226642210409113,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.629940239317643,
+      "natstat": 13.613327948545802,
+      "diff": 0.01661229077184452,
+      "paired_z": 3.5486722997807436,
+      "seasons_inhouse_better": 5,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.5369765548959355,
+      "natstat": 0.5359126083166922,
+      "diff": 0.0010639465792433179,
+      "paired_z": 3.5229697738872985,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.655310122351704,
+      "natstat": 8.650290358714788,
+      "diff": 0.005019763636917442,
+      "paired_z": 0.9708799117850613,
+      "seasons_inhouse_better": 0,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.354088185768608,
+      "natstat": 13.341219200829721,
+      "diff": 0.01286898493888623,
+      "paired_z": 2.5372348773586886,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5393480401351668,
+      "natstat": 0.5390571297261836,
+      "diff": 0.0002909104089831258,
+      "paired_z": 0.7633302401798726,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  },
+  {
+   "seed": "3",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.624620830313033,
+      "natstat": 8.618156790063313,
+      "diff": 0.006464040249719039,
+      "paired_z": 1.490689895798877,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.609640247573669,
+      "natstat": 13.626036081690737,
+      "diff": -0.016395834117069016,
+      "paired_z": -3.5211958971883064,
+      "seasons_inhouse_better": 7,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.536415923108386,
+      "natstat": 0.535815173066561,
+      "diff": 0.0006007500418250127,
+      "paired_z": 1.9343366078416966,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.653420774648062,
+      "natstat": 8.65669617921015,
+      "diff": -0.0032754045620881226,
+      "paired_z": -0.5941277964681334,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.33790502088143,
+      "natstat": 13.348837073755563,
+      "diff": -0.010932052874138384,
+      "paired_z": -1.9581782804393877,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5390166620924994,
+      "natstat": 0.5388089863447616,
+      "diff": 0.00020767574773777176,
+      "paired_z": 0.5687050572748055,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  },
+  {
+   "seed": "4",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.623357171343,
+      "natstat": 8.611685948466425,
+      "diff": 0.011671222876576837,
+      "paired_z": 2.7396190219727945,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.626313308259409,
+      "natstat": 13.608198655670654,
+      "diff": 0.018114652588756303,
+      "paired_z": 4.515248408100809,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.5365867079260507,
+      "natstat": 0.5359662371116595,
+      "diff": 0.0006204708143911424,
+      "paired_z": 1.8904012254735123,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.654098928031697,
+      "natstat": 8.645151936499554,
+      "diff": 0.008946991532140455,
+      "paired_z": 1.6872415605901891,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.349990109550742,
+      "natstat": 13.339144185837236,
+      "diff": 0.01084592371350495,
+      "paired_z": 2.488627017523443,
+      "seasons_inhouse_better": 1,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5395277880585078,
+      "natstat": 0.5390806912626785,
+      "diff": 0.0004470967958292351,
+      "paired_z": 1.1795683928152105,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  },
+  {
+   "seed": "5",
+   "windows": {
+    "2016-2026": {
+     "margin_mae": {
+      "inhouse": 8.626819586346688,
+      "natstat": 8.622480396927012,
+      "diff": 0.004339189419673531,
+      "paired_z": 0.9736639923532712,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "total_mae": {
+      "inhouse": 13.624713391129168,
+      "natstat": 13.622516581813697,
+      "diff": 0.002196809315467283,
+      "paired_z": 0.5580775731127962,
+      "seasons_inhouse_better": 5,
+      "n_seasons": 11,
+      "n_games": 44700
+     },
+     "win_logloss": {
+      "inhouse": 0.5361024104090427,
+      "natstat": 0.5357873269366289,
+      "diff": 0.000315083472413727,
+      "paired_z": 0.9797415507475103,
+      "seasons_inhouse_better": 4,
+      "n_seasons": 11,
+      "n_games": 44700
+     }
+    },
+    "2021-2026": {
+     "margin_mae": {
+      "inhouse": 8.657583771807262,
+      "natstat": 8.657305632300531,
+      "diff": 0.00027813950673230835,
+      "paired_z": 0.05110938286700644,
+      "seasons_inhouse_better": 2,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "total_mae": {
+      "inhouse": 13.335389372944654,
+      "natstat": 13.34260715398745,
+      "diff": -0.00721778104279817,
+      "paired_z": -1.408863149768343,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     },
+     "win_logloss": {
+      "inhouse": 0.5387726154211313,
+      "natstat": 0.5388831516447737,
+      "diff": -0.00011053622364237331,
+      "paired_z": -0.306939092108422,
+      "seasons_inhouse_better": 3,
+      "n_seasons": 6,
+      "n_games": 23962
+     }
+    }
+   }
+  }
+ ],
+ "summary": {
+  "2016-2026": {
+   "margin_mae": {
+    "diff_mean": 0.00944473530895797,
+    "diff_sd_across_seeds": 0.0053685685360317995,
+    "seeds_inhouse_worse": 6,
+    "n_seeds": 6
+   },
+   "total_mae": {
+    "diff_mean": 0.0073784618507471535,
+    "diff_sd_across_seeds": 0.018354983758640322,
+    "seeds_inhouse_worse": 4,
+    "n_seeds": 6
+   },
+   "win_logloss": {
+    "diff_mean": 0.0005138580274350257,
+    "diff_sd_across_seeds": 0.00031967974130380747,
+    "seeds_inhouse_worse": 6,
+    "n_seeds": 6
+   }
+  },
+  "2021-2026": {
+   "margin_mae": {
+    "diff_mean": 0.004903802872027873,
+    "diff_sd_across_seeds": 0.0054345513844575085,
+    "seeds_inhouse_worse": 5,
+    "n_seeds": 6
+   },
+   "total_mae": {
+    "diff_mean": 0.0015618117612713357,
+    "diff_sd_across_seeds": 0.00947358251629724,
+    "seeds_inhouse_worse": 4,
+    "n_seeds": 6
+   },
+   "win_logloss": {
+    "diff_mean": 7.98906981624352e-05,
+    "diff_sd_across_seeds": 0.00027018877383976834,
+    "seeds_inhouse_worse": 3,
+    "n_seeds": 6
+   }
+  }
+ }
+}
