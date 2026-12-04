@@ -66,6 +66,44 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/teams/{id}", get(team_detail))
         .route("/api/teams/{id}/coach", get(team_coach))
         .route("/api/teams/{id}/lineups", get(team_lineups))
+        .route("/api/teams/{id}/shot-zones", get(team_shot_zones))
+}
+
+/// `GET /api/teams/{id}/shot-zones` — the team's shots and its opponents' shots
+/// against it, by zone, with Division I ranks (`queries::get_team_shot_zones`).
+/// Its own route for the same reason as `lineups`: a supplementary panel that
+/// must not wait on `team_detail`'s projection work. A side is `null` (200)
+/// when the team-season has no Torvik rows, an empty state, not an error.
+async fn team_shot_zones(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<Uuid>,
+    Query(params): Query<TeamDetailParams>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let season = params.season.unwrap_or_else(crate::default_season);
+    let pool = &state.db.pool;
+    let failed = |e: sqlx::Error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("query failed: {e}") })),
+        )
+    };
+
+    let Some(resolved_id) = queries::resolve_team_id_for_season(pool, id, season)
+        .await
+        .map_err(failed)?
+    else {
+        return Ok(Json(
+            json!({ "season": season, "offense": null, "defense": null }),
+        ));
+    };
+
+    let (offense, defense) = queries::get_team_shot_zones(pool, resolved_id, season)
+        .await
+        .map_err(failed)?;
+
+    Ok(Json(
+        json!({ "season": season, "offense": offense, "defense": defense }),
+    ))
 }
 
 /// `GET /api/teams/{id}/lineups` — the team's top 5-man on-floor lineups

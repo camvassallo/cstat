@@ -2137,3 +2137,44 @@ export function fetchTeamLineups(teamId: string, season?: number) {
     { season: season?.toString() },
   );
 }
+
+/// A team's shots by zone over a season, from one side of the ball: its own
+/// shots (`offense`) or its opponents' shots against it (`defense`), with
+/// each zone ranked across Division I. Rank 1 is the best on that side: the
+/// highest percentage or FT rate on offense, the lowest allowed on defense.
+/// `ft_rank` ranks FT%, `ft_rate_rank` FT rate (FTA per FGA). D-I vs D-I
+/// games only. `lg_*` are the Division I averages for the same season.
+export interface TeamShotZones {
+  side: 'offense' | 'defense';
+  games: number;
+  rim_made: number;
+  rim_att: number;
+  mid_made: number;
+  mid_att: number;
+  tp_made: number;
+  tp_att: number;
+  ft_made: number;
+  ft_att: number;
+  rim_rank: number;
+  mid_rank: number;
+  tp_rank: number;
+  ft_rank: number;
+  ft_rate_rank: number;
+  n_teams: number;
+  lg_rim_pct: number | null;
+  lg_mid_pct: number | null;
+  lg_tp_pct: number | null;
+  lg_ft_pct: number | null;
+  lg_ft_rate: number | null;
+  lg_rim_share: number | null;
+  lg_mid_share: number | null;
+  lg_tp_share: number | null;
+}
+
+export function fetchTeamShotZones(teamId: string, season?: number) {
+  return fetchJson<{
+    season: number;
+    offense: TeamShotZones | null;
+    defense: TeamShotZones | null;
+  }>(`/teams/${teamId}/shot-zones`, { season: season?.toString() });
+}

@@ -34,6 +34,9 @@ import { classColor, classTitle, provisionalMeta } from '../components/archetype
 import { heightString, shortDate } from '../components/format';
 import { RosterWaffle } from '../components/RosterWaffle';
 import { TeamShotDiet } from '../components/TeamShotDiet';
+import { TeamShotDefense } from '../components/TeamShotDefense';
+import { ShotSideToggle, type ShotSide } from '../components/ShotSideToggle';
+import { useTeamShotZones, type ShotZonesPair } from '../components/useTeamShotZones';
 import { Link } from 'react-router-dom';
 
 const TEAM_1_COLOR = '#3b82f6'; // blue (matches PlayerCompare PLAYER_COLORS[0])
@@ -571,17 +574,64 @@ function ShotDietRow({
   result: PredictionResult;
   years: SlotYears;
 }) {
-  const hasHome = result.roster_home.some((p) => (p.rim_attempted ?? 0) + (p.mid_attempted ?? 0) + (p.tpa ?? 0) > 0);
-  const hasAway = result.roster_away.some((p) => (p.rim_attempted ?? 0) + (p.mid_attempted ?? 0) + (p.tpa ?? 0) > 0);
-  if (!hasHome && !hasAway) return null;
+  // Each side is ranked within its own season: the two slots can be
+  // different years, and a rank only means something against that year's
+  // field.
+  const homeZones = useTeamShotZones(result.home_team_id, years.home);
+  const awayZones = useTeamShotZones(result.away_team_id, years.away);
+  const [side, setSide] = useState<ShotSide>('off');
+
+  const rosterHasShots = (roster: RosterEntry[]) =>
+    roster.some((p) => (p.rim_attempted ?? 0) + (p.mid_attempted ?? 0) + (p.tpa ?? 0) > 0);
+  const hasOff = {
+    home: rosterHasShots(result.roster_home) || homeZones.offense != null,
+    away: rosterHasShots(result.roster_away) || awayZones.offense != null,
+  };
+  const hasDef = {
+    home: homeZones.defense != null,
+    away: awayZones.defense != null,
+  };
+  const offEnabled = hasOff.home || hasOff.away;
+  const defEnabled = hasDef.home || hasDef.away;
+  if (!offEnabled && !defEnabled) return null;
+  // Same fallback as the team page: never point the toggle at a side
+  // neither team has data for.
+  const shown: ShotSide =
+    side === 'def' && defEnabled ? 'def' : offEnabled ? 'off' : 'def';
+
+  const chart = (
+    roster: RosterEntry[],
+    zones: ShotZonesPair,
+    hasOffense: boolean,
+  ) =>
+    shown === 'def' ? (
+      zones.defense ? (
+        <TeamShotDefense defense={zones.defense} />
+      ) : (
+        <EmptyNote>No opponent shot data</EmptyNote>
+      )
+    ) : hasOffense ? (
+      <TeamShotDiet roster={roster} zones={zones.offense} />
+    ) : (
+      <EmptyNote>No shot data</EmptyNote>
+    );
+
   return (
     <div className="bg-gray-800 rounded-lg p-6">
-      <div className="flex items-baseline justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <h2 className="text-sm font-semibold text-gray-200 uppercase tracking-wide">
-          Shot Diet
+          {shown === 'off' ? 'Shot Diet' : 'Shots Allowed'}
         </h2>
-        <div className="text-[11px] text-gray-500">
-          Hover a zone for top contributors
+        <div className="flex items-center gap-3">
+          <div className="text-[11px] text-gray-500">
+            {years.show ? 'Ranked within each team\'s season' : 'Hover a zone for details'}
+          </div>
+          <ShotSideToggle
+            side={shown}
+            onChange={setSide}
+            offEnabled={offEnabled}
+            defEnabled={defEnabled}
+          />
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -591,11 +641,7 @@ function ShotDietRow({
           season={years.home}
           color={TEAM_1_COLOR}
         >
-          {hasHome ? (
-            <TeamShotDiet roster={result.roster_home} />
-          ) : (
-            <EmptyNote>No shot data</EmptyNote>
-          )}
+          {chart(result.roster_home, homeZones, hasOff.home)}
         </TeamPanel>
         <TeamPanel
           teamName={teamLabel(result.away_team, years.away, years.show)}
@@ -603,11 +649,7 @@ function ShotDietRow({
           season={years.away}
           color={TEAM_2_COLOR}
         >
-          {hasAway ? (
-            <TeamShotDiet roster={result.roster_away} />
-          ) : (
-            <EmptyNote>No shot data</EmptyNote>
-          )}
+          {chart(result.roster_away, awayZones, hasOff.away)}
         </TeamPanel>
       </div>
     </div>
