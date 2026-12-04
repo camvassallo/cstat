@@ -526,3 +526,36 @@ pursued: pooled losing to CamPom-carryover prequentially puts the feature
 odds below the cost line; the harnesses remain if that changes. (iii)
 Shape (b) (fused ridge) — not built; flat-decay winning suggests its
 marginal value over (c) is small.
+
+## 11. Production: the nightly refit (2026-12-01)
+
+The current season is refitted every night on prod by `cstat_core::rapm`, a Rust port of
+`training/rapm.py`'s pooled mode (§10.7), as the nightly's best-effort `rapm` step after
+`compute_all`. Same window, decay, lambda, career chaining, paired-stint filter and
+output columns, with one difference: careers are chained over the target's own window, where a default all-seasons `rapm.py` run chains over every season any target touches, so two ids can link there only through a season outside the window. The parity figures below compare against `rapm.py --seasons <target>`. The ridge is solved by preconditioned conjugate gradient on the centered
+normal equations. On the same 2024-2026 data both give the same 4,902 players, with
+coefficients within 1e-8 of `rapm.py` solved to a tight tolerance and within 0.002 of
+`rapm.py` at sklearn's default tolerance. Possession and stint totals match exactly.
+`training/test_rapm_parity.py` and the Rust fixture test pin both to the same
+coefficients, so a change to one fit fails CI until the other matches.
+
+Prod holds play-by-play only for the seasons it has ingested, so the prior window
+seasons come from `rapm_stint_history` (migration 082): the fit's own grouped
+observations, one row per (team, lineup, opponent lineup, home offense) per season.
+Grouping drops the game, which leaves weighted least squares unchanged (tested). An
+earlier window season is read from the history table whenever it has rows, so a fragment of
+stints on prod cannot replace the full season. A window season in neither table fails the
+step instead of fitting a shorter window, and so do history rows naming player ids the
+database's `players` lacks, since those players would silently lose their pooling.
+`rapm.py` stays the tool for historical seasons and for the `--single` comparison.
+
+
+**Play-by-play source (checked 2026-12-01).** From 2027 most stints are built from
+CollegeBasketballData's plays and the rest from NatStat's, almost all of those from
+opening night before CBBD's feed began. With an extra NatStat-source column in the 2027
+window, NatStat-sourced games come out 2.55 points per 100 possessions lower for the same
+players. The cause is possession counting, not scoring: those games' scores match the
+nights after them, but NatStat's plays count about 69 possessions per team-game against
+CBBD's 64 to 68. Both teams in a game take the same shift, so it moves O and D together:
+up to 0.09 on O, at most 0.008 on net RAPM (correlation 1.00000). The fit carries no
+source column.

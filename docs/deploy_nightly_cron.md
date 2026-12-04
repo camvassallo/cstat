@@ -34,6 +34,7 @@ projection_halves   (only when the current season's anchor has no AdjO/AdjD halv
 game_projections   (completed-game projections for the current season — best-effort, same models)
 upcoming_projections   (unplayed-game projections for the Schedule tab — best-effort, same models)
 pregame_freeze   (freezes each untipped game's projection into pregame_projections — best-effort)
+rapm   (pooled RAPM refit of the current season into player_rapm — best-effort, warns, never degrades)
 invariants → row_counts   (post-compute quality gates — degrade, never abort)
 ```
 
@@ -136,6 +137,8 @@ be made up**: a game that tips before the next successful run is left with the
 previous night's row, or none. Prod-written and excluded from `sync_to_prod.sh`.
 Its `rows` is the number of games frozen; `missing` in the log counts untipped
 games whose teams have both played but have no upcoming row.
+
+`rapm` refits the season being played into `player_rapm` with `cstat_core::rapm`, the Rust port of `training/rapm.py`'s pooled fit (the season and the two before it, decay 0.7, lambda 2000). It reads the `lineup_stints` that `compute_all` just rebuilt, and the prior seasons from `rapm_stint_history` (migration 082), because prod holds no play-by-play for them. That table is built once on the laptop and pushed: `cstat-ingest rapm --build-history --years 2025,2026`, then `./scripts/sync_to_prod.sh --tables rapm_stint_history`. A window season in neither table fails the step with a message naming it, rather than fitting a one-season window that reads as the same number. It retires itself in 2029, when prod has its own stints for the whole window. Display only, so a failure goes on the `warnings:` line and the previous fit keeps serving; `rows` is the player rows written. It runs in about 15 seconds. Run it by hand with `cstat-ingest rapm --year YYYY [--dry-run] [--out file.csv]`.
 
 `espn_lines` (#448) runs right after `broadcasts`, whose event matches it reuses. For last night and today it reads the spread, moneyline, total and their prices from ESPN's game summary, one call per game, into `espn_game_lines`. The record panel reads these first and falls back to `game_lines` by market, so a line reversed in the feed is replaced rather than graded. Best-effort: a failure leaves the panel on `game_lines`. Backfill with `cstat-ingest espn-lines --from YYYY-MM-DD --to YYYY-MM-DD`.
 
@@ -721,8 +724,8 @@ answering "is the cron alive?" or "did something clobber prod?".
 Push only the derived tables the heavy local jobs produce:
 
 ```bash
-# after a local RAPM refit / lineup rebuild / archetype retrain:
-./scripts/sync_to_prod.sh --tables lineup_aggregates,player_on_off,player_rapm
+# after an archetype retrain, or rebuilding the RAPM prior-season history:
+./scripts/sync_to_prod.sh --tables rapm_stint_history
 ./scripts/sync_to_prod.sh --tables player_archetypes,archetype_models
 ```
 

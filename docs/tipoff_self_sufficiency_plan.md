@@ -340,6 +340,16 @@ produces a **single-season fit**, which the doc measures at 30–50% worse split
 reliability. That is a different, worse number under the same column header. This is a
 product decision, not a porting task — options and a recommendation in §5.
 
+**Decided 2026-12-01: option (ii), with a much smaller payload.** The fit does not need
+the raw stints, only its own observations, so the two prior seasons travel as
+`rapm_stint_history` (migration 082): one row per (team, lineup, opponent lineup, home
+offense) per season, 106 MB for 2025 and 2026, against the ~1 GB estimated below. The fit
+is ported to Rust (`cstat_core::rapm`, coefficients equal to `rapm.py`'s to 1e-8 on the
+same data) and runs as the nightly's best-effort `rapm` step after `compute_all`. A
+window season found in neither `lineup_stints` nor the history table fails the step
+rather than fitting a shorter window. The rest of this section is the reasoning as it
+stood before the decision.
+
 Until it is decided, RAPM is laptop-computed and **frozen at whatever was last pushed**.
 Given the 250-paired-possession display floor, a stale RAPM in November mostly means
 *absent*, not *wrong* — which is survivable, but should be disclosed rather than implied.
@@ -404,7 +414,8 @@ two columns disagree with today's habit, that disagreement is the work.
 | `player_archetypes` | **prod** for the current season; laptop for historical carry-over after a refit | nightly step 20 / post-retrain sweep | a routine in-season push is overwritten next nightly — which is correct |
 | `players.display_name` | **prod** for the current season; laptop `--columns` for historical | `compute_all` step 21 | — |
 | `archetype_models` | **laptop**, annual | `--tables` | — |
-| `player_rapm` | **laptop**, periodic (until §5 is decided) | `--tables` | — |
+| `player_rapm` | **prod** for the current season (nightly `rapm` step); laptop for a historical refit | nightly `cstat_core::rapm` / `training/rapm.py` + `--tables` | a laptop `--tables` push is refused (exit 4) once prod's season is ahead of local's, and would otherwise be overwritten by the next nightly |
+| `rapm_stint_history` | **laptop**, one-off | `cstat-ingest rapm --build-history --years 2025,2026` + `--tables` | — (frozen; read only for seasons prod has no stints for) |
 | `transfers`, `recruits` | **prod** in-season; laptop for a bootstrap or a historical class | nightly `transfers_{year}` / `recruits_{class_year}` / `recruit_commits_{class_year}` steps | a laptop `--tables` push replaces prod's fresher portal/recruit rows with the laptop's. Self-healing — `last_update_cursor` reads the cursor from the table, so a clobber moves it backward and the next incremental sweep re-fetches — but it is a day of stale portal data on the site |
 | `coaches`, `draft_entrants` | **laptop**, offseason/on-demand | `--tables` | no in-season churn, so no staleness |
 | `team_preseason_projection`, `player_season_projection` | **prod** for 2027 (B2) | `compute-projections` run on prod | **local currently has no 2027 rows — a `--tables` push from the laptop after B2 would delete prod's 2027 anchors.** Do not push this table once prod owns 2027 |
@@ -465,7 +476,8 @@ labels before that).
 
 ## 5. Open decisions — these need a call, not more analysis
 
-1. **RAPM.** Three honest options: **(i)** accept it as an explicitly periodic laptop
+1. ~~**RAPM.**~~ **DECIDED 2026-12-01 — (ii)**, shipped as `rapm_stint_history` plus
+   the nightly `rapm` step (see B6). Three honest options were: **(i)** accept it as an explicitly periodic laptop
    metric and *label the staleness on the page* (ROADMAP's option (b) — the honest
    failure mode for any push-based table); **(ii)** ship the two prior seasons'
    `lineup_stints` to prod (~1 GB) so a Rust port can fit the real 3-season pooled

@@ -32,7 +32,7 @@
 #   ./scripts/sync_to_prod.sh --dry-run                # preview without applying
 #   ./scripts/sync_to_prod.sh --prod-status            # READ-ONLY prod inspection
 #   ./scripts/sync_to_prod.sh --tables a,b,c           # push only these tables
-#   ./scripts/sync_to_prod.sh --tables player_rapm
+#   ./scripts/sync_to_prod.sh --tables rapm_stint_history
 #   ./scripts/sync_to_prod.sh --columns players.display_name  # merge one column
 #   ./scripts/sync_to_prod.sh --force-full             # override the in-season guard
 #   ./scripts/sync_to_prod.sh --force-tables           # override the staleness preflight
@@ -856,7 +856,7 @@ if [[ -n "$REQUESTED_COLUMNS" ]]; then
     echo "  MERGE_ALLOWLIST with that key once someone has checked it holds." >&2
     echo >&2
     echo "  Do NOT reach for --tables as a substitute unless the table is a" >&2
-    echo "  local-only derived leaf (player_rapm, player_on_off). For anything" >&2
+    echo "  laptop-owned derived leaf (archetype_models, rapm_stint_history). For anything" >&2
     echo "  prod's nightly writes — team_season_stats, game_forecasts — --tables" >&2
     echo "  is a TRUNCATE + restore from this laptop's staler copy, i.e. exactly" >&2
     echo "  the in-season rollback the full-sync guard refuses." >&2

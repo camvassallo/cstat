@@ -106,6 +106,9 @@ jobs:
       - run: python test_walk_forward.py
       # A game's roster is built from what was known before it (#467).
       - run: python test_roster_rule.py
+      # The nightly's Rust RAPM fit and training/rapm.py solve the same ridge:
+      # both are pinned to one fixture's coefficients. Database-free.
+      - run: python test_rapm_parity.py
       # Stored historical projections come from walk-forward bundles (#468):
       # each trained strictly before its season, stamped for the committed
       # full fit. A game-model retrain without re-running
