@@ -853,6 +853,142 @@ pub async fn get_team_lineups(
     .await
 }
 
+/// A team's shots by zone over a season, from one side of the ball: its own
+/// shots (`side = "offense"`) or its opponents' shots against it
+/// (`side = "defense"`), with each zone ranked across Division I.
+///
+/// Built from `torvik_player_game_stats`, whose per-game rows carry the
+/// shooter's team, the opponent and the rim / mid-range / three split. The
+/// offense is the rows naming the team as `team`, the defense the rows naming
+/// it as `opponent`; one scan produces both for every team, which the ranks
+/// need anyway. Those rows cover D-I vs D-I games only. The team's own Torvik
+/// name is its players' most common `torvik_player_stats.team_name`, read
+/// through the players' ids rather than by name, so a spelling that differs
+/// between sources (see `compute::TORVIK_TEAM_NAME_ALIASES`) cannot break the
+/// join.
+///
+/// Rank 1 is the best on that side: the highest percentage or free-throw rate
+/// on offense, the lowest allowed on defense. `ft_rank` ranks free-throw
+/// percentage and `ft_rate_rank` free-throw rate (FTA per FGA).
+#[derive(Debug, Serialize, FromRow)]
+pub struct TeamShotZones {
+    pub side: String,
+    pub games: i32,
+    pub rim_made: i32,
+    pub rim_att: i32,
+    pub mid_made: i32,
+    pub mid_att: i32,
+    pub tp_made: i32,
+    pub tp_att: i32,
+    pub ft_made: i32,
+    pub ft_att: i32,
+    pub rim_rank: i32,
+    pub mid_rank: i32,
+    pub tp_rank: i32,
+    pub ft_rank: i32,
+    pub ft_rate_rank: i32,
+    /// How many teams the ranks are out of.
+    pub n_teams: i32,
+    /// Division I averages, pooled over every attempt in the season.
+    pub lg_rim_pct: Option<f64>,
+    pub lg_mid_pct: Option<f64>,
+    pub lg_tp_pct: Option<f64>,
+    pub lg_ft_pct: Option<f64>,
+    pub lg_ft_rate: Option<f64>,
+    pub lg_rim_share: Option<f64>,
+    pub lg_mid_share: Option<f64>,
+    pub lg_tp_share: Option<f64>,
+}
+
+/// See [`TeamShotZones`]. Returns the offense and defense rows, either of
+/// which is `None` when the team has no Torvik rows that season (no D-I game
+/// played yet, or a season Torvik has not published).
+pub async fn get_team_shot_zones(
+    pool: &PgPool,
+    team_id: Uuid,
+    season: i32,
+) -> Result<(Option<TeamShotZones>, Option<TeamShotZones>), sqlx::Error> {
+    let rows = sqlx::query_as::<_, TeamShotZones>(
+        r#"
+        WITH names AS (
+            SELECT tps.team_name
+            FROM torvik_player_stats tps
+            JOIN players p ON p.id = tps.player_id
+            WHERE tps.season = $2 AND p.team_id = $1
+            GROUP BY tps.team_name
+            ORDER BY count(*) DESC, tps.team_name
+            LIMIT 1
+        ),
+        agg AS (
+            SELECT v.side, v.team_name,
+                   count(DISTINCT g.game_uid)::int AS games,
+                   COALESCE(sum(g.rim_made), 0)::int AS rim_made,
+                   COALESCE(sum(g.rim_attempted), 0)::int AS rim_att,
+                   COALESCE(sum(g.mid_made), 0)::int AS mid_made,
+                   COALESCE(sum(g.mid_attempted), 0)::int AS mid_att,
+                   COALESCE(sum(g.tpm), 0)::int AS tp_made,
+                   COALESCE(sum(g.tpa), 0)::int AS tp_att,
+                   COALESCE(sum(g.ftm), 0)::int AS ft_made,
+                   COALESCE(sum(g.fta), 0)::int AS ft_att
+            FROM torvik_player_game_stats g
+            CROSS JOIN LATERAL (VALUES ('offense', g.team), ('defense', g.opponent))
+                AS v(side, team_name)
+            WHERE g.season = $2 AND v.team_name IS NOT NULL
+            GROUP BY v.side, v.team_name
+        ),
+        ranked AS (
+            -- `dir` flips the order so rank 1 is the best on both sides: the
+            -- highest number on offense, the lowest allowed on defense.
+            SELECT a.*,
+                rank() OVER (PARTITION BY side ORDER BY dir * rim_made::float8 / NULLIF(rim_att, 0) ASC NULLS LAST)::int AS rim_rank,
+                rank() OVER (PARTITION BY side ORDER BY dir * mid_made::float8 / NULLIF(mid_att, 0) ASC NULLS LAST)::int AS mid_rank,
+                rank() OVER (PARTITION BY side ORDER BY dir * tp_made::float8 / NULLIF(tp_att, 0) ASC NULLS LAST)::int AS tp_rank,
+                rank() OVER (PARTITION BY side ORDER BY dir * ft_made::float8 / NULLIF(ft_att, 0) ASC NULLS LAST)::int AS ft_rank,
+                rank() OVER (PARTITION BY side ORDER BY dir * ft_att::float8 / NULLIF(rim_att + mid_att + tp_att, 0) ASC NULLS LAST)::int AS ft_rate_rank,
+                count(*) OVER (PARTITION BY side)::int AS n_teams
+            FROM (
+                SELECT agg.*, CASE side WHEN 'offense' THEN -1 ELSE 1 END AS dir
+                FROM agg
+            ) a
+        ),
+        league AS (
+            SELECT side,
+                   sum(rim_made)::float8 / NULLIF(sum(rim_att), 0) AS lg_rim_pct,
+                   sum(mid_made)::float8 / NULLIF(sum(mid_att), 0) AS lg_mid_pct,
+                   sum(tp_made)::float8 / NULLIF(sum(tp_att), 0) AS lg_tp_pct,
+                   sum(ft_made)::float8 / NULLIF(sum(ft_att), 0) AS lg_ft_pct,
+                   sum(ft_att)::float8 / NULLIF(sum(rim_att + mid_att + tp_att), 0) AS lg_ft_rate,
+                   sum(rim_att)::float8 / NULLIF(sum(rim_att + mid_att + tp_att), 0) AS lg_rim_share,
+                   sum(mid_att)::float8 / NULLIF(sum(rim_att + mid_att + tp_att), 0) AS lg_mid_share,
+                   sum(tp_att)::float8 / NULLIF(sum(rim_att + mid_att + tp_att), 0) AS lg_tp_share
+            FROM agg
+            GROUP BY side
+        )
+        SELECT k.side, k.games, k.rim_made, k.rim_att, k.mid_made, k.mid_att,
+               k.tp_made, k.tp_att, k.ft_made, k.ft_att,
+               k.rim_rank, k.mid_rank, k.tp_rank, k.ft_rank, k.ft_rate_rank, k.n_teams,
+               l.lg_rim_pct, l.lg_mid_pct, l.lg_tp_pct, l.lg_ft_pct, l.lg_ft_rate,
+               l.lg_rim_share, l.lg_mid_share, l.lg_tp_share
+        FROM names n
+        JOIN ranked k ON k.team_name = n.team_name
+        JOIN league l ON l.side = k.side
+        "#,
+    )
+    .bind(team_id)
+    .bind(season)
+    .fetch_all(pool)
+    .await?;
+
+    let (mut offense, mut defense) = (None, None);
+    for row in rows {
+        match row.side.as_str() {
+            "offense" => offense = Some(row),
+            _ => defense = Some(row),
+        }
+    }
+    Ok((offense, defense))
+}
+
 /// Season rollup of a player's PBP-derived per-game columns (shot location,
 /// scoring context, fouls drawn, on-floor plus/minus). All sums are over the
 /// games that have play-by-play; `games` is that count.

@@ -19,6 +19,7 @@ import {
   type ProjectedUncertain,
   type ProjectedTeam,
   type TeamCoachCard,
+  type TeamShotZones,
 } from '../api/client';
 import { caeColor, fmtCae, tenureSpan } from '../components/cae';
 import { conferenceLabel } from '../lib/conferences';
@@ -27,6 +28,9 @@ import { classColor, classTagline, textOnClass, provisionalMeta } from '../compo
 import { ClassTooltip } from '../components/Archetype';
 import { RosterWaffle } from '../components/RosterWaffle';
 import { TeamShotDiet } from '../components/TeamShotDiet';
+import { TeamShotDefense } from '../components/TeamShotDefense';
+import { ShotSideToggle, type ShotSide } from '../components/ShotSideToggle';
+import { useTeamShotZones } from '../components/useTeamShotZones';
 import { camTier, camTierColor, camTitle, camHalfGradientColor } from '../components/cam';
 import { onOffColor, signedRtg, adjOnOff, adjOnOffTitle } from '../components/onoff';
 import { compareValues, type SortDir } from '../components/tableSort';
@@ -372,6 +376,12 @@ function HistoricalTeamDetail() {
     };
   }, [id, season]);
 
+  // Ranked shot zones for both sides of the ball — own request like the
+  // lineups, so the shot chart doesn't wait on the main payload's projection
+  // loop. A side is null when the team has no D-I games in the season yet;
+  // the offense then falls back to the roster-built chart.
+  const shotZones = useTeamShotZones(id, season);
+
   // Release the season-selector override on unmount so the dropdown returns
   // to the global list when the user navigates away.
   useEffect(() => {
@@ -559,16 +569,12 @@ function HistoricalTeamDetail() {
             </div>
           )}
 
-          {roster.length > 0 && (
-            <div className="bg-gray-800 rounded-lg p-5">
-              <div className="flex items-baseline justify-between mb-1 flex-wrap gap-2">
-                <h3 className="text-lg font-bold">Team Shot Diet</h3>
-                <span className="text-xs text-gray-500">
-                  Volume by zone size · FG% by color
-                </span>
-              </div>
-              <TeamShotDiet roster={roster} />
-            </div>
+          {(roster.length > 0 || shotZones.defense) && (
+            <TeamShotPanel
+              roster={roster}
+              offense={shotZones.offense}
+              defense={shotZones.defense}
+            />
           )}
         </div>
       )}
@@ -581,6 +587,52 @@ function HistoricalTeamDetail() {
 
       {/* Schedule */}
       <ScheduleTable schedule={schedule} teamName={team.name} season={season} />
+    </div>
+  );
+}
+
+/// Team shot chart with an Offense / Defense toggle: the roster-built shot
+/// diet, or what opponents shot against the team. Defense is only offered
+/// once the team has opponent shot data for the season.
+function TeamShotPanel({
+  roster,
+  offense,
+  defense,
+}: {
+  roster: RosterEntry[];
+  offense: TeamShotZones | null;
+  defense: TeamShotZones | null;
+}) {
+  const [side, setSide] = useState<ShotSide>('off');
+  // Fall back to whichever side has data, so the toggle can never point at
+  // an empty chart (a new season before any D-I game, or no roster yet).
+  const shown: ShotSide =
+    side === 'def' && defense ? 'def' : roster.length > 0 ? 'off' : 'def';
+  return (
+    <div className="bg-gray-800 rounded-lg p-5">
+      <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+        <h3 className="text-lg font-bold">
+          {shown === 'off' ? 'Team Shot Diet' : 'Shots Allowed'}
+        </h3>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-gray-500">
+            {shown === 'off' && !offense
+              ? 'Volume by zone size · FG% by color'
+              : 'Volume by zone size · rank by color'}
+          </span>
+          <ShotSideToggle
+            side={shown}
+            onChange={setSide}
+            offEnabled={roster.length > 0}
+            defEnabled={defense != null}
+          />
+        </div>
+      </div>
+      {shown === 'def' && defense ? (
+        <TeamShotDefense defense={defense} />
+      ) : (
+        <TeamShotDiet roster={roster} zones={offense} />
+      )}
     </div>
   );
 }
