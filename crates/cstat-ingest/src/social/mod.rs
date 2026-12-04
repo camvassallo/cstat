@@ -153,6 +153,29 @@ pub async fn run(pool: &PgPool, opts: Options) -> anyhow::Result<()> {
             info!(?job, "not due");
             continue;
         }
+        // The news feed is ESPN's: leave it alone while ESPN is refusing us.
+        if job == Job::News && !ctx.opts.force {
+            match crate::espn::backing_off(pool).await {
+                Ok(Some(since)) => {
+                    let reason = crate::espn::backoff_reason(since);
+                    info!(?job, %reason, "skipped");
+                    if !ctx.opts.dry_run {
+                        ledger
+                            .record(
+                                job.step(),
+                                StepStatus::Skipped,
+                                None,
+                                started,
+                                Some(&reason),
+                            )
+                            .await;
+                    }
+                    continue;
+                }
+                Ok(None) => {}
+                Err(e) => warn!(error = %e, "could not read the ESPN back-off; trying anyway"),
+            }
+        }
         let result = match job {
             Job::GamesOfDay => games_of_day::build(&ctx, ctx.opts.date.unwrap_or(today)).await,
             Job::Lines => {
@@ -172,7 +195,7 @@ pub async fn run(pool: &PgPool, opts: Options) -> anyhow::Result<()> {
                         Ok(true) => posted += 1,
                         Ok(false) => {}
                         Err(e) => {
-                            warn!(kind = item.kind, key = %item.source_key, error = %e, "publish failed");
+                            warn!(kind = item.kind, key = %item.source_key, error = %format_args!("{e:#}"), "publish failed");
                             errors.push(format!("{} {}: {e:#}", item.kind, item.source_key));
                         }
                     }
@@ -186,7 +209,7 @@ pub async fn run(pool: &PgPool, opts: Options) -> anyhow::Result<()> {
             }
             Err(e) => {
                 failures += 1;
-                warn!(?job, error = %e, "social job failed");
+                warn!(?job, error = %format_args!("{e:#}"), "social job failed");
                 (StepStatus::Failed, 0, Some(format!("{e:#}")))
             }
         };

@@ -91,8 +91,7 @@ use std::time::Duration;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-const SCOREBOARD_URL: &str =
-    "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard";
+const SCOREBOARD_URL: &str = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard";
 
 /// How far ahead the nightly looks, in days past today. Times are published
 /// months out, but outlets are announced late (two weeks out, most of a
@@ -132,6 +131,19 @@ struct Competition {
     broadcasts: Vec<Broadcast>,
     #[serde(default)]
     status: Option<RawStatus>,
+    /// Each book's current line, read by the hourly refresh in place of a
+    /// summary call per game ([`crate::espn_lines::write_from_board`]). Read
+    /// loosely: a shape change costs the lines, not the day's listings.
+    #[serde(default, deserialize_with = "lenient_odds")]
+    odds: Vec<crate::espn_lines::BoardOdds>,
+}
+
+fn lenient_odds<'de, D>(d: D) -> Result<Vec<crate::espn_lines::BoardOdds>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(raw).unwrap_or_default())
 }
 
 #[derive(Deserialize)]
@@ -212,6 +224,8 @@ pub struct Listing {
     pub away: SourceTeam,
     /// Where the game stands, in the listing's own home/away orientation.
     pub status: SourceStatus,
+    /// The books' lines, in the listing's own orientation.
+    pub odds: Vec<crate::espn_lines::BoardOdds>,
 }
 
 /// A listing's game state and running score, for the Schedule tab's live
@@ -308,6 +322,7 @@ fn parse_scoreboard(date: NaiveDate, board: Scoreboard) -> Vec<Listing> {
             home,
             away,
             status,
+            odds: comp.odds,
         });
     }
     out
@@ -1009,6 +1024,12 @@ pub struct BroadcastReport {
     pub no_divisions: bool,
     /// Nothing was written: the run's writes were rolled back.
     pub dry_run: bool,
+    /// ESPN refused a day's fetch, so the run fetched no more days
+    /// ([`crate::espn`]).
+    pub refused: bool,
+    /// Every fetched event's odds by event id, for
+    /// [`crate::espn_lines::write_from_board`].
+    pub board_odds: HashMap<String, Vec<crate::espn_lines::BoardOdds>>,
 }
 
 impl BroadcastReport {
@@ -1438,19 +1459,36 @@ pub async fn run(
             Ok(listings) => {
                 fetched.insert(date);
                 report.listings += listings.len();
+                for l in &listings {
+                    if !l.odds.is_empty() {
+                        report.board_odds.insert(l.event_id.clone(), l.odds.clone());
+                    }
+                }
                 by_season.entry(season).or_default().extend(listings);
             }
             Err(e) => {
                 warn!(%date, error = %format!("{e:#}"), "broadcast listings fetch failed");
                 report.failed_days += 1;
+                // The next day would get the same answer.
+                let refused = crate::espn::is_refusal(&e);
                 last_error = Some(e);
+                if refused {
+                    report.refused = true;
+                    break;
+                }
             }
         }
     }
     if report.failed_days == report.days {
-        return Err(last_error
-            .expect("a failed day recorded its error")
-            .context("every broadcast listings fetch failed"));
+        let e = last_error.expect("a failed day recorded its error");
+        return Err(if report.refused {
+            e.context(format!(
+                "{}; stopped after the first refusal",
+                crate::espn::REFUSED
+            ))
+        } else {
+            e.context("every broadcast listings fetch failed")
+        });
     }
     let divisions = load_divisions(pool).await?;
     report.no_divisions = divisions.is_none();
@@ -1696,6 +1734,7 @@ mod tests {
             home,
             away,
             status: SourceStatus::default(),
+            odds: Vec::new(),
         }
     }
 

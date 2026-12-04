@@ -462,7 +462,7 @@ pub fn events_to_confirm(p: &Plan) -> Vec<String> {
 }
 
 const ESPN_SUMMARY_URL: &str =
-    "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary";
+    "https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary";
 
 #[derive(serde::Deserialize)]
 struct EspnSummary {
@@ -477,8 +477,9 @@ struct EspnCompetition {
     date: String,
 }
 
-/// ESPN's Eastern date for each event, `None` where the summary could not be
-/// read. One call per event, ESPN's free public API.
+/// ESPN's Eastern date for each event, `None` or absent where the summary
+/// could not be read. One call per event, ESPN's free public API, stopping at
+/// the first refusal.
 async fn espn_dates(events: &[String]) -> Result<HashMap<String, Option<NaiveDate>>> {
     let http = reqwest::Client::builder()
         .user_agent("cstat/0.1")
@@ -506,6 +507,16 @@ async fn espn_dates(events: &[String]) -> Result<HashMap<String, Option<NaiveDat
                 .and_then(|c| espn_date(&c.date)),
             Err(e) => {
                 warn!(event, error = %e, "cbbd schedule: ESPN summary failed");
+                // A refusal answers every event the same way: stop, and let
+                // the rest stay unconfirmed, which holds them back
+                // ([`confirm_with_espn`], `crate::espn`).
+                if crate::espn::is_refused(&e) {
+                    warn!(
+                        unconfirmed = events.len() - out.len(),
+                        "cbbd schedule: ESPN refused; checking no more events"
+                    );
+                    break;
+                }
                 None
             }
         };

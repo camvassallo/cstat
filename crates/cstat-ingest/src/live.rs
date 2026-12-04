@@ -24,12 +24,19 @@ use crate::broadcasts::{BroadcastClient, SourceStatus};
 use crate::cache::ApiCache;
 
 /// How long one day's scoreboard read is reused, in seconds. The source is
-/// public and unmetered; this only keeps a busy page from fetching it per
-/// request.
-pub const LIVE_TTL_SECS: i64 = 20;
+/// public but not ours: it blocked every Railway service on 2026-12-03, so a
+/// busy page costs it one request a minute, not three (`crate::espn`).
+pub const LIVE_TTL_SECS: i64 = 60;
+
+/// After ESPN refuses a read, how long no request is sent at all: the
+/// Schedule tab shows tip times instead of running scores until then.
+pub const REFUSED_HOLD_SECS: i64 = 30 * 60;
 
 /// `api_cache` endpoint for a day's parsed live lines.
 const CACHE_ENDPOINT: &str = "scoreboard/live";
+
+/// `api_cache` entry that holds every live read off while ESPN refuses us.
+const REFUSED_ENDPOINT: &str = "scoreboard/live-refused";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -108,9 +115,25 @@ pub async fn fetch_day(
     {
         return Ok(lines);
     }
-    let lines: HashMap<String, LiveGame> = client
-        .fetch_day(date)
-        .await?
+    if cache.get(REFUSED_ENDPOINT, "all").await?.is_some() {
+        anyhow::bail!(
+            "{} recently; live scores are held off for {REFUSED_HOLD_SECS}s",
+            crate::espn::REFUSED
+        );
+    }
+    let listings = match client.fetch_day(date).await {
+        Ok(l) => l,
+        Err(e) => {
+            if crate::espn::is_refusal(&e) {
+                let at = serde_json::json!({ "at": chrono::Utc::now().to_rfc3339() });
+                cache
+                    .set(REFUSED_ENDPOINT, "all", &at, REFUSED_HOLD_SECS)
+                    .await?;
+            }
+            return Err(e);
+        }
+    };
+    let lines: HashMap<String, LiveGame> = listings
         .into_iter()
         .map(|l| (l.event_id, read_status(&l.status)))
         .collect();

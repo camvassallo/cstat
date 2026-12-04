@@ -22,13 +22,20 @@
 //!   call `set_window` on this ledger.
 //! - **It reads only games that have not tipped.** The nightly owns the closing
 //!   line, which it reads the morning after.
+//!
+//! **Two ESPN requests a run, and none while ESPN is refusing us.** The lines
+//! come from the odds block of the scoreboard the broadcasts step already
+//! fetches for each day, not from one game-summary call per game: that was
+//! hundreds of requests an hour, and ESPN blocked every Railway service on
+//! 2026-12-03. After a refusal the job leaves ESPN alone for
+//! [`crate::espn::BACKOFF_HOURS`] ([`crate::espn`]).
 
 use anyhow::Result;
 use chrono::{Duration, NaiveDate, Utc};
 use sqlx::PgPool;
 use tracing::{info, warn};
 
-use crate::ingest::season::{broadcasts_window_step, espn_lines_window_step};
+use crate::ingest::season::broadcasts_window_step;
 use crate::run_ledger::{RunLedger, StepStatus};
 
 pub const STEP_BROADCASTS: &str = "hourly_broadcasts";
@@ -110,12 +117,30 @@ pub async fn run(pool: &PgPool, season: i32) -> Result<bool> {
     }
 
     let ledger = RunLedger::start(pool, season);
-
-    // Before the ESPN lines, which read its event matches.
-    broadcasts_window_step(pool, &ledger, STEP_BROADCASTS, from, to).await;
-
     let now_eastern = crate::eastern_datetime(Utc::now());
-    espn_lines_window_step(pool, &ledger, STEP_ESPN_LINES, from, to, Some(now_eastern)).await;
+
+    match crate::espn::backing_off(pool).await {
+        Ok(Some(since)) => {
+            let reason = crate::espn::backoff_reason(since);
+            info!(%reason, "leaving ESPN alone");
+            let t0 = Utc::now();
+            for step in [STEP_BROADCASTS, STEP_ESPN_LINES] {
+                ledger
+                    .record(step, StepStatus::Skipped, None, t0, Some(&reason))
+                    .await;
+            }
+        }
+        backoff => {
+            if let Err(e) = backoff {
+                // Not knowing is not a reason to skip: the breaker still
+                // stops at the first refusal.
+                warn!(error = %e, "could not read the ESPN back-off; refreshing anyway");
+            }
+            // Before the lines, which read its event matches and its odds.
+            let board = broadcasts_window_step(pool, &ledger, STEP_BROADCASTS, from, to).await;
+            lines_from_board(pool, &ledger, from, to, now_eastern, board).await;
+        }
+    }
 
     let t0 = Utc::now();
     match freeze_owed(pool).await {
@@ -151,6 +176,53 @@ pub async fn run(pool: &PgPool, season: i32) -> Result<bool> {
         }
     }
     Ok(true)
+}
+
+/// Write the untipped games' lines from the scoreboard the broadcasts step
+/// fetched: no request of its own. Skipped when that step got nothing.
+async fn lines_from_board(
+    pool: &PgPool,
+    ledger: &RunLedger<'_>,
+    from: NaiveDate,
+    to: NaiveDate,
+    now_eastern: chrono::NaiveDateTime,
+    board: Option<crate::broadcasts::BroadcastReport>,
+) {
+    let t0 = Utc::now();
+    let Some(board) = board else {
+        ledger
+            .record(
+                STEP_ESPN_LINES,
+                StepStatus::Skipped,
+                None,
+                t0,
+                Some("no scoreboard: the broadcasts step failed"),
+            )
+            .await;
+        return;
+    };
+    match crate::espn_lines::write_from_board(pool, from, to, Some(now_eastern), &board.board_odds)
+        .await
+    {
+        Ok(r) => {
+            ledger
+                .record(
+                    STEP_ESPN_LINES,
+                    StepStatus::Ok,
+                    Some(r.written as i64),
+                    t0,
+                    None,
+                )
+                .await;
+        }
+        Err(e) => {
+            let msg = format!("{e:#}");
+            warn!(error = %msg, "lines from the scoreboard failed");
+            ledger
+                .record(STEP_ESPN_LINES, StepStatus::Failed, None, t0, Some(&msg))
+                .await;
+        }
+    }
 }
 
 #[cfg(test)]
