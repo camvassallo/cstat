@@ -20,15 +20,14 @@ import { ZoneRankTable } from './ZoneRankTable';
 ///
 /// With `zones` (the team's row from `GET /api/teams/{id}/shot-zones`) the
 /// numbers come from the team's games and every zone, and the FT rate, is
-/// colored and labelled by its Division I rank. Without it (the what-if
-/// matchups on Predict, whose rosters can mix seasons) they are summed from
-/// the roster and colored through rough D-I bands, and the FT rate is left
-/// uncolored since there is nothing to grade it against. Hovering or tapping any zone opens
-/// a tooltip with the team aggregate for that zone plus a "who shoots
-/// what" list — the rotation players who contributed most to that
-/// zone, with their personal makes/attempts and FG%. The per-player
-/// rows that used to sit beneath the court live here now: they only
-/// surface when the user asks for them.
+/// colored and labelled by its Division I rank within that season. Without
+/// it (no ranked row for the team-season, or not loaded yet) they are summed
+/// from the roster and colored through rough D-I bands, and the FT rate is
+/// left uncolored since there is nothing to grade it against.
+///
+/// Hovering or tapping any zone opens a tooltip with the team aggregate for
+/// that zone plus a "who shoots what" list — the rotation players who
+/// contributed most to that zone, with their personal makes/attempts and FG%.
 ///
 /// Players without Torvik shot data are surfaced via a footnote.
 
