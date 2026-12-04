@@ -47,7 +47,7 @@ use super::{Ctx, Image, Item, record_skip, round1};
 use crate::broadcasts::name_key;
 
 const NEWS_URL: &str =
-    "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/news";
+    "https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/news";
 /// The most the feed returns in one call; a larger `limit` still gets 50, and
 /// it has no paging. The hourly cron reads it often enough that a story does
 /// not scroll past between runs.
@@ -450,7 +450,8 @@ pub(super) async fn build(ctx: &Ctx<'_>, date: NaiveDate) -> anyhow::Result<Vec<
 /// The newest page of the feed. One unauthenticated call, read fresh each run
 /// (the hourly cron is the only caller, so there is nothing to cache for). A
 /// failure fails the job for this run, which the ledger records, and the next
-/// run tries again.
+/// run tries again, unless ESPN refused it: then the job stands down for
+/// [`crate::espn::BACKOFF_HOURS`].
 async fn fetch_feed() -> anyhow::Result<Value> {
     let http = reqwest::Client::builder()
         .user_agent("cstat/0.1")
@@ -464,7 +465,16 @@ async fn fetch_feed() -> anyhow::Result<Value> {
         .await
         .context("fetching the news feed")?
         .error_for_status()
-        .context("news feed")?
+        .map_err(|e| {
+            // The marker is what starts the back-off (`crate::espn`).
+            let refused = crate::espn::is_refused(&e);
+            let e = anyhow::Error::new(e);
+            if refused {
+                e.context(crate::espn::REFUSED)
+            } else {
+                e.context("news feed")
+            }
+        })?
         .json()
         .await
         .context("parsing the news feed")

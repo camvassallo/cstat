@@ -2,10 +2,15 @@
 //! record panel's primary line, with `game_lines` as its fallback and check.
 //!
 //! The game summary lists a book's spread, moneyline and total, with prices,
-//! before and after tipoff, which the scoreboard does not. A line read after
-//! the game is the closing line: the summary does not change it at the final.
-//! [`crate::broadcasts`] has already matched each game to its event, so this
-//! is one call per game with no name matching.
+//! before and after tipoff. A line read after the game is the closing line:
+//! the summary does not change it at the final. [`crate::broadcasts`] has
+//! already matched each game to its event, so this is one call per game with
+//! no name matching, which is why only the nightly reads it.
+//!
+//! **Before tipoff the scoreboard carries the same line** under each event's
+//! `odds`, and the hourly refresh reads it from there ([`write_from_board`]):
+//! the scoreboard is fetched once a day for broadcasts anyway, so the hourly
+//! sends ESPN two requests a run instead of one per game ([`crate::espn`]).
 //!
 //! The summary's `favoriteAtOpen` and opening `pointSpread` are not read: on
 //! at least two 2026-11-02 games they name the wrong side, against the opening
@@ -32,7 +37,7 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 const SUMMARY_URL: &str =
-    "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary";
+    "https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary";
 
 /// Every book's line for one event; `{id}` is the event id, twice.
 const CORE_ODDS_URL: &str = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/\
@@ -68,7 +73,7 @@ struct Pick {
     away: Option<TeamOdds>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct Provider {
     name: Option<String>,
 }
@@ -81,6 +86,107 @@ struct TeamOdds {
     money_line: Option<f64>,
     #[serde(rename = "spreadOdds")]
     spread_odds: Option<f64>,
+}
+
+/// One book's line as the scoreboard lists it under an event's `odds`: the
+/// same spread, total and favourite flags as a summary pick, with the prices
+/// as strings ("+320", "-104", "EVEN") under `moneyline`, `pointSpread` and
+/// `total`, opening and current. The current (`close`) price is read, which
+/// before tipoff is the line as it stands.
+///
+/// This is what lets the hourly refresh read every game's line from the one
+/// scoreboard call per day it already makes for broadcasts, instead of one
+/// summary call per game ([`crate::espn`]).
+#[derive(Debug, Clone, Deserialize)]
+pub struct BoardOdds {
+    provider: Option<Provider>,
+    spread: Option<f64>,
+    #[serde(rename = "overUnder")]
+    over_under: Option<f64>,
+    #[serde(rename = "homeTeamOdds")]
+    home: Option<BoardSide>,
+    #[serde(rename = "awayTeamOdds")]
+    away: Option<BoardSide>,
+    moneyline: Option<BoardSides>,
+    #[serde(rename = "pointSpread")]
+    point_spread: Option<BoardSides>,
+    total: Option<BoardTotal>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BoardSide {
+    #[serde(default)]
+    favorite: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BoardSides {
+    home: Option<BoardPrices>,
+    away: Option<BoardPrices>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BoardTotal {
+    over: Option<BoardPrices>,
+    under: Option<BoardPrices>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BoardPrices {
+    close: Option<BoardPrice>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BoardPrice {
+    odds: Option<String>,
+}
+
+/// A scoreboard price string as a number: "+320", "-104", "EVEN" (+100).
+/// `None` for "OFF" or anything else unreadable.
+fn board_price(p: Option<&BoardPrices>) -> Option<f64> {
+    let raw = p?.close.as_ref()?.odds.as_deref()?.trim();
+    if raw.eq_ignore_ascii_case("even") {
+        return Some(100.0);
+    }
+    raw.trim_start_matches('+').parse().ok()
+}
+
+/// One side's prices in a scoreboard market.
+fn board_side(s: Option<&BoardSides>, home: bool) -> Option<&BoardPrices> {
+    s.and_then(|s| {
+        if home {
+            s.home.as_ref()
+        } else {
+            s.away.as_ref()
+        }
+    })
+}
+
+impl BoardOdds {
+    /// The same line as a summary pick, so one parser reads both.
+    fn to_pick(&self) -> Pick {
+        let team = |home: bool, flag: Option<&BoardSide>| TeamOdds {
+            favorite: flag.is_some_and(|f| f.favorite),
+            money_line: board_price(board_side(self.moneyline.as_ref(), home)),
+            spread_odds: board_price(board_side(self.point_spread.as_ref(), home)),
+        };
+        Pick {
+            spread: self.spread,
+            over_under: self.over_under,
+            over_odds: board_price(self.total.as_ref().and_then(|t| t.over.as_ref())),
+            under_odds: board_price(self.total.as_ref().and_then(|t| t.under.as_ref())),
+            provider: self.provider.clone(),
+            home: Some(team(true, self.home.as_ref())),
+            away: Some(team(false, self.away.as_ref())),
+        }
+    }
+}
+
+/// The best-ranked book's line among a scoreboard event's odds, in the game's
+/// frame.
+fn line_from_board(odds: &[BoardOdds], source_home_is_away: bool) -> Option<Line> {
+    let picks: Vec<Pick> = odds.iter().map(BoardOdds::to_pick).collect();
+    parse_line(&picks, source_home_is_away)
 }
 
 /// One game's line, from `games`' home side.
@@ -177,6 +283,8 @@ pub struct EspnLinesReport {
     /// Games the source lists no line for.
     pub no_line: usize,
     pub failed: usize,
+    /// ESPN refused a request, so the run stopped there ([`crate::espn`]).
+    pub refused: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -266,6 +374,10 @@ pub async fn run(
             Err(e) => {
                 warn!(game_id = %t.game_id, error = %e, "lines fetch failed");
                 report.failed += 1;
+                if crate::espn::is_refused(&e) {
+                    report.refused = true;
+                    break;
+                }
                 continue;
             }
         };
@@ -287,6 +399,10 @@ pub async fn run(
                     Err(e) => {
                         warn!(game_id = %t.game_id, error = %e, "core odds fetch failed");
                         report.failed += 1;
+                        if crate::espn::is_refused(&e) {
+                            report.refused = true;
+                            break;
+                        }
                         continue;
                     }
                 }
@@ -296,49 +412,91 @@ pub async fn run(
             report.no_line += 1;
             continue;
         };
-        sqlx::query(
-            r#"
-            INSERT INTO espn_game_lines
-                (game_id, season, game_date, home_team_id, home_spread,
-                 home_spread_odds, away_spread_odds, home_moneyline, away_moneyline,
-                 total, over_odds, under_odds, provider)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-            ON CONFLICT (game_id) DO UPDATE SET
-                season = EXCLUDED.season,
-                game_date = EXCLUDED.game_date,
-                home_team_id = EXCLUDED.home_team_id,
-                home_spread = EXCLUDED.home_spread,
-                home_spread_odds = EXCLUDED.home_spread_odds,
-                away_spread_odds = EXCLUDED.away_spread_odds,
-                home_moneyline = EXCLUDED.home_moneyline,
-                away_moneyline = EXCLUDED.away_moneyline,
-                total = EXCLUDED.total,
-                over_odds = EXCLUDED.over_odds,
-                under_odds = EXCLUDED.under_odds,
-                provider = EXCLUDED.provider,
-                fetched_at = now()
-            "#,
-        )
-        .bind(t.game_id)
-        .bind(t.season)
-        .bind(t.game_date)
-        .bind(t.home_team_id)
-        .bind(line.home_spread)
-        .bind(line.home_spread_odds)
-        .bind(line.away_spread_odds)
-        .bind(line.home_moneyline)
-        .bind(line.away_moneyline)
-        .bind(line.total)
-        .bind(line.over_odds)
-        .bind(line.under_odds)
-        .bind(line.provider)
-        .execute(pool)
-        .await
-        .context("writing a line")?;
+        write_line(pool, t, line).await?;
         report.written += 1;
+    }
+    if report.refused {
+        warn!(?report, "ESPN refused a lines request; stopped there");
     }
     info!(?report, "lines refreshed");
     Ok(report)
+}
+
+/// Write the lines the scoreboard already carried, for the games dated
+/// `from..=to` with a matched event ([`targets`]): no request at all. `board`
+/// is each listed event's odds by event id, from the broadcasts run that
+/// fetched those days ([`crate::broadcasts::BroadcastReport::board_odds`]).
+///
+/// A game the scoreboard lists no book for keeps whatever line it had. The
+/// nightly still reads the summary for the closing line.
+pub async fn write_from_board(
+    pool: &PgPool,
+    from: NaiveDate,
+    to: NaiveDate,
+    untipped_at: Option<NaiveDateTime>,
+    board: &std::collections::HashMap<String, Vec<BoardOdds>>,
+) -> Result<EspnLinesReport> {
+    let targets = targets(pool, from, to, untipped_at).await?;
+    let mut report = EspnLinesReport {
+        games: targets.len(),
+        ..Default::default()
+    };
+    for t in &targets {
+        let line = board
+            .get(&t.source_event_id)
+            .and_then(|odds| line_from_board(odds, t.source_home_is_away));
+        let Some(line) = line else {
+            report.no_line += 1;
+            continue;
+        };
+        write_line(pool, t, line).await?;
+        report.written += 1;
+    }
+    info!(?report, "lines refreshed from the scoreboard");
+    Ok(report)
+}
+
+async fn write_line(pool: &PgPool, t: &Target, line: Line) -> Result<()> {
+    sqlx::query(
+        r#"
+        INSERT INTO espn_game_lines
+            (game_id, season, game_date, home_team_id, home_spread,
+             home_spread_odds, away_spread_odds, home_moneyline, away_moneyline,
+             total, over_odds, under_odds, provider)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ON CONFLICT (game_id) DO UPDATE SET
+            season = EXCLUDED.season,
+            game_date = EXCLUDED.game_date,
+            home_team_id = EXCLUDED.home_team_id,
+            home_spread = EXCLUDED.home_spread,
+            home_spread_odds = EXCLUDED.home_spread_odds,
+            away_spread_odds = EXCLUDED.away_spread_odds,
+            home_moneyline = EXCLUDED.home_moneyline,
+            away_moneyline = EXCLUDED.away_moneyline,
+            total = EXCLUDED.total,
+            over_odds = EXCLUDED.over_odds,
+            under_odds = EXCLUDED.under_odds,
+            provider = EXCLUDED.provider,
+            fetched_at = now()
+        "#,
+    )
+    .bind(t.game_id)
+    .bind(t.season)
+    .bind(t.game_date)
+    .bind(t.home_team_id)
+    .bind(line.home_spread)
+    .bind(line.home_spread_odds)
+    .bind(line.away_spread_odds)
+    .bind(line.home_moneyline)
+    .bind(line.away_moneyline)
+    .bind(line.total)
+    .bind(line.over_odds)
+    .bind(line.under_odds)
+    .bind(line.provider)
+    .execute(pool)
+    .await
+    .context("writing a line")?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -443,5 +601,49 @@ mod tests {
         assert!(parse_line(&summary(r#"{"pickcenter":[]}"#), false).is_none());
         assert!(parse_line(&summary("{}"), false).is_none());
         assert!(parse_line(&summary(r#"{"pickcenter":[{}]}"#), false).is_none());
+    }
+
+    /// The scoreboard's shape, trimmed from 2026-12-04: Columbia at New
+    /// Haven, Columbia -8.5, prices as strings.
+    const BOARD: &str = r#"[{"provider":{"name":"DraftKings"},"spread":8.5,"overUnder":133.5,
+        "awayTeamOdds":{"favorite":true},"homeTeamOdds":{"favorite":false},
+        "moneyline":{"home":{"close":{"odds":"+320"},"open":{"odds":"+310"}},
+                     "away":{"close":{"odds":"-410"}}},
+        "pointSpread":{"home":{"close":{"line":"+8.5","odds":"-104"}},
+                       "away":{"close":{"line":"-8.5","odds":"-116"}}},
+        "total":{"over":{"close":{"line":"o133.5","odds":"EVEN"}},
+                 "under":{"close":{"line":"u133.5","odds":"-120"}}}}]"#;
+
+    #[test]
+    fn reads_the_scoreboards_line() {
+        let odds: Vec<BoardOdds> = serde_json::from_str(BOARD).expect("parses");
+        assert_eq!(
+            line_from_board(&odds, false).expect("has a line"),
+            Line {
+                home_spread: Some(8.5),
+                home_spread_odds: Some(-104),
+                away_spread_odds: Some(-116),
+                home_moneyline: Some(320),
+                away_moneyline: Some(-410),
+                total: Some(133.5),
+                over_odds: Some(100),
+                under_odds: Some(-120),
+                provider: Some("DraftKings".to_string()),
+            }
+        );
+        let flipped = line_from_board(&odds, true).expect("has a line");
+        assert_eq!(flipped.home_spread, Some(-8.5));
+        assert_eq!(flipped.home_moneyline, Some(-410));
+    }
+
+    #[test]
+    fn an_off_board_price_is_missing() {
+        let json = r#"[{"provider":{"name":"DraftKings"},"spread":3.5,
+            "homeTeamOdds":{"favorite":true},
+            "moneyline":{"home":{"close":{"odds":"OFF"}},"away":{"close":{"odds":"+140"}}}}]"#;
+        let odds: Vec<BoardOdds> = serde_json::from_str(json).expect("parses");
+        let line = line_from_board(&odds, false).expect("has a spread");
+        assert_eq!(line.home_spread, Some(-3.5));
+        assert_eq!(line.home_moneyline, None);
     }
 }

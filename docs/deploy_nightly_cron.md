@@ -304,6 +304,8 @@ hourly_espn_lines       the same days, games that have not tipped
 hourly_pregame_freeze   only when the last upcoming sweep went unfrozen
 ```
 
+**Two ESPN requests a run.** `hourly_espn_lines` makes no request of its own: it reads each untipped game's line from the `odds` block of the scoreboard `hourly_broadcasts` already fetched, one call per day. It used to read the game summary, one call per game every hour, and ESPN refused every Railway service from 2026-12-03 after runs of up to ~450 requests. Every ESPN loop now stops at the first 403 or 429, and after a refusal this job and the social bot's news job skip ESPN for 12 hours, recording the steps `skipped` with when they will try next (`crate::espn`). The nightly is never held back, so its one request a day is what ends the back-off. Do not route around a refusal with static IPs, rotating egress or a proxy: send less instead.
+
 **It writes display data only: no box scores and no `compute_all`.** Compute without a fresh Torvik pull brings back stale CamPom, and a mid-slate compute would move ratings and projections for games still to tip. Finished games keep showing through live scores until the nightly stores them. NatStat's lines are the fallback and stay with the nightly's `lines` step, so this job makes no NatStat calls.
 
 Running it twice, or alongside the nightly, is safe. Every write is an upsert that a re-run leaves unchanged unless the source moved. The two-day window means `broadcasts::run` prunes nothing, so the only deletion left is the freeze catch-up dropping a frozen row whose matchup changed, as the nightly's freeze does. Lines for a game stop updating at tipoff, and the next nightly reads the closing line over them.

@@ -7,9 +7,9 @@ import { fetchScheduleLive, type LiveScore, type ScheduleGame } from '../api/cli
 export const ROLLOVER_HOUR = 6;
 
 /** How often running scores refresh while a game on the night is unfinished.
- *  The API reuses one scoreboard read for 20 seconds, so this is about as
- *  fresh as polling can get without asking for the same copy twice. */
-const LIVE_POLL_MS = 30_000;
+ *  The API reuses one scoreboard read for 60 seconds, so polling faster would
+ *  only ask for the same copy twice. */
+const LIVE_POLL_MS = 60_000;
 
 /** Tonight, as `YYYY-MM-DD`: the US Eastern date six hours ago, so it rolls
  *  over at 6 AM Eastern. Game dates are Eastern, so a viewer in London at

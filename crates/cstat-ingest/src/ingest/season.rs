@@ -3493,6 +3493,25 @@ pub async fn espn_lines_window_step(
         return;
     }
     match crate::espn_lines::run(pool, from, to, untipped_at).await {
+        // Refused: recorded so the hourly and social jobs back off.
+        Ok(r) if r.refused => {
+            let msg = format!(
+                "{}; stopped after it, {} of {} games written",
+                crate::espn::REFUSED,
+                r.written,
+                r.games
+            );
+            warn!(step, error = %msg, "lines refresh refused; continuing");
+            ledger
+                .record(
+                    step,
+                    StepStatus::Failed,
+                    Some(r.written as i64),
+                    t0,
+                    Some(&msg),
+                )
+                .await;
+        }
         // Every fetch failing is an outage, not a quiet night.
         Ok(r) if r.written == 0 && r.failed > 0 => {
             let msg = format!("all {} fetches failed", r.failed);
@@ -4063,13 +4082,16 @@ pub async fn broadcasts_step(pool: &PgPool, ledger: &RunLedger<'_>) {
 }
 
 /// [`broadcasts_step`] under any step name and window, for the hourly refresh.
+///
+/// Returns the run's report when it got through, which carries the
+/// scoreboard's lines for the hourly refresh.
 pub async fn broadcasts_window_step(
     pool: &PgPool,
     ledger: &RunLedger<'_>,
     step: &str,
     from: NaiveDate,
     to: NaiveDate,
-) {
+) -> Option<crate::broadcasts::BroadcastReport> {
     let t0 = Utc::now();
     // A simulated replay runs the nightly once per simulated day, and this
     // step is not served from fixtures: it would make ~15 live requests per
@@ -4079,13 +4101,33 @@ pub async fn broadcasts_window_step(
         ledger
             .record(step, StepStatus::Skipped, None, t0, Some("simulated clock"))
             .await;
-        return;
+        return None;
     }
     let result = match crate::broadcasts::BroadcastClient::new() {
         Ok(client) => crate::broadcasts::run(pool, &client, from, to, false).await,
         Err(e) => Err(e),
     };
     match result {
+        // Some days landed before ESPN refused one: keep what landed, but
+        // record the refusal so the hourly and social jobs back off.
+        Ok(r) if r.refused => {
+            let msg = format!(
+                "{}; stopped after it: {}",
+                crate::espn::REFUSED,
+                r.summary()
+            );
+            warn!(step, error = %msg, "broadcast listings refresh refused partway");
+            ledger
+                .record(
+                    step,
+                    StepStatus::Failed,
+                    Some(r.matched as i64),
+                    t0,
+                    Some(&msg),
+                )
+                .await;
+            Some(r)
+        }
         Ok(r) => {
             let summary = r.summary();
             info!(step, %summary, "broadcast listings refreshed");
@@ -4099,6 +4141,7 @@ pub async fn broadcasts_window_step(
                     Some(&summary),
                 )
                 .await;
+            Some(r)
         }
         Err(e) => {
             let msg = format!("{e:#}");
@@ -4107,6 +4150,7 @@ pub async fn broadcasts_window_step(
             ledger
                 .record(step, StepStatus::Failed, None, t0, Some(&msg))
                 .await;
+            None
         }
     }
 }
