@@ -2,10 +2,15 @@
 //! record panel's primary line, with `game_lines` as its fallback and check.
 //!
 //! The game summary lists a book's spread, moneyline and total, with prices,
-//! before and after tipoff, which the scoreboard does not. A line read after
-//! the game is the closing line: the summary does not change it at the final.
-//! [`crate::broadcasts`] has already matched each game to its event, so this
-//! is one call per game with no name matching.
+//! before and after tipoff. A line read after the game is the closing line:
+//! the summary does not change it at the final. [`crate::broadcasts`] has
+//! already matched each game to its event, so this is one call per game with
+//! no name matching, which is why only the nightly reads it.
+//!
+//! **Before tipoff the scoreboard carries the same line** under each event's
+//! `odds`, and the hourly refresh reads it from there ([`write_from_board`]):
+//! the scoreboard is fetched once a day for broadcasts anyway, so the hourly
+//! sends ESPN two requests a run instead of one per game ([`crate::espn`]).
 //!
 //! The summary's `favoriteAtOpen` and opening `pointSpread` are not read: on
 //! at least two 2026-11-02 games they name the wrong side, against the opening
